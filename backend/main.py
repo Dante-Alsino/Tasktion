@@ -123,37 +123,90 @@ async def toggle_subtask(subtask_id: int, update_data: schemas.SubtaskUpdate, db
     return {"message": "Subtarefa atualizada e Gamificação processada!"}
 
 
-# Endpoint placeholder da Fase 3
+from groq import AsyncGroq
+import json
+
 class TaskRequest(BaseModel):
     task_text: str
 
 @app.post("/api/breakdown")
 async def breakdown_task(request: TaskRequest, db: AsyncSession = Depends(get_db)):
-    import uuid
-    # Mocking a task para a Etapa 2 (antes da IA real)
-    new_task_id = f"TSK-{str(uuid.uuid4())[:4].upper()}"
+    api_key = os.getenv("IA_API_KEY")
+    if not api_key:
+        raise HTTPException(status_code=500, detail="Chave da IA (IA_API_KEY) não configurada no servidor.")
+        
+    client = AsyncGroq(api_key=api_key)
     
-    new_task = Task(
-        id=new_task_id,
-        title=request.task_text,
-        description="Gerado via Mock da Etapa 2",
-        difficulty="Fácil",
-        status="A Fazer"
-    )
-    db.add(new_task)
-    
-    # Criar subtarefas mockadas
-    sub1 = Subtask(task_id=new_task_id, text="Levantar requisitos", xp_reward=20)
-    sub2 = Subtask(task_id=new_task_id, text="Desenvolver funcionalidade", xp_reward=50)
-    db.add_all([sub1, sub2])
-    
-    await db.commit()
-    
-    # Retorna o resultado para o frontend
-    result = await db.execute(select(Task).options(selectinload(Task.subtasks)).where(Task.id == new_task_id))
-    saved_task = result.scalars().first()
-    
-    return {
-        "status": "success",
-        "task": saved_task
-    }
+    prompt = f"""
+Você é um gerente de projetos ultra-produtivo que divide grandes objetivos em passos pequenos e acionáveis.
+Analise a seguinte tarefa enviada pelo usuário: "{request.task_text}"
+
+REGRAS ESTritas:
+1. Responda APENAS com um objeto JSON válido. Nada mais.
+2. Se a tarefa for muito vaga, não fizer sentido ou for muito curta para gerar um plano, retorne um pedido de clarificação no formato:
+{{
+    "status": "clarification_needed",
+    "questions": ["Pergunta 1 para clarificar?", "Pergunta 2?"]
+}}
+3. Se a tarefa for clara, divida-a em 3 a 5 subtarefas lógicas, avalie a dificuldade geral e retorne no formato:
+{{
+    "status": "success",
+    "difficulty": "Fácil",  // ou "Médio", "Demorado"
+    "subtasks": [
+        {{ "text": "Nome da subtarefa", "xp_reward": 20 }},
+        {{ "text": "Outra subtarefa", "xp_reward": 30 }}
+    ]
+}}
+* Fácil: +20xp total a +50xp total.
+* Médio: +50xp total a +90xp total.
+* Demorado: +90xp total a +150xp total.
+Distribua a recompensa (xp_reward) entre as subtarefas de acordo.
+"""
+    try:
+        response = await client.chat.completions.create(
+            model="openai/gpt-oss-20b",
+            messages=[{"role": "system", "content": prompt}],
+            response_format={"type": "json_object"},
+            temperature=0.3
+        )
+        
+        ia_content = response.choices[0].message.content
+        ia_data = json.loads(ia_content)
+        
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Erro na IA: {str(e)}")
+        
+    if ia_data.get("status") == "clarification_needed":
+        return ia_data
+        
+    if ia_data.get("status") == "success":
+        import uuid
+        new_task_id = f"TSK-{str(uuid.uuid4())[:4].upper()}"
+        
+        new_task = Task(
+            id=new_task_id,
+            title=request.task_text,
+            description="Criado com Inteligência Artificial",
+            difficulty=ia_data.get("difficulty", "Médio"),
+            status="A Fazer"
+        )
+        db.add(new_task)
+        
+        subtasks_list = []
+        for sub in ia_data.get("subtasks", []):
+            subtasks_list.append(
+                Subtask(task_id=new_task_id, text=sub["text"], xp_reward=sub["xp_reward"])
+            )
+            
+        db.add_all(subtasks_list)
+        await db.commit()
+        
+        result = await db.execute(select(Task).options(selectinload(Task.subtasks)).where(Task.id == new_task_id))
+        saved_task = result.scalars().first()
+        
+        return {
+            "status": "success",
+            "task": saved_task
+        }
+        
+    raise HTTPException(status_code=500, detail="A IA retornou um formato desconhecido.")
