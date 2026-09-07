@@ -1,18 +1,21 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, Depends, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 import os
 from dotenv import load_dotenv
 
-from database import init_db, async_session
-from models import User
+from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
+from sqlalchemy.orm import selectinload
+
+from database import init_db, get_db, async_session
+from models import User, Task, Subtask
+import schemas
 
 load_dotenv()
 
 app = FastAPI(title="Tasktion API")
 
-# Configurar CORS para o Frontend
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"], 
@@ -26,41 +29,202 @@ async def on_startup():
     print("Inicializando o Banco de Dados...")
     await init_db()
     
-    # Criar um usuário default se não existir
     async with async_session() as session:
         result = await session.execute(select(User).limit(1))
         user = result.scalars().first()
         if not user:
-            print("Usuário padrão não encontrado. Criando usuário id=1...")
+            print("Criando usuário padrão id=1...")
             new_user = User(
-                level=1, 
-                xp=0, 
-                required_xp=150, 
-                streak=0, 
-                record=0, 
-                today_xp=0, 
-                today_tasks=0, 
-                total_tasks_to_do_today=0
+                level=1, xp=0, required_xp=150, streak=0, record=0, 
+                today_xp=0, today_tasks=0, total_tasks_to_do_today=0
             )
             session.add(new_user)
             await session.commit()
-            print("Usuário criado com sucesso!")
-
-class TaskRequest(BaseModel):
-    task_text: str
 
 @app.get("/")
 async def root():
     return {"message": "Tasktion API is running!"}
 
+
+# === ETAPA 2: Endpoints da API e Gamificação ===
+
+@app.get("/api/user", response_model=schemas.UserResponse)
+async def get_user(db: AsyncSession = Depends(get_db)):
+    result = await db.execute(select(User).limit(1))
+    user = result.scalars().first()
+    if not user:
+        raise HTTPException(status_code=404, detail="Usuário não encontrado")
+    return user
+
+
+@app.get("/api/tasks", response_model=list[schemas.TaskResponse])
+async def get_tasks(db: AsyncSession = Depends(get_db)):
+    # selectinload carrega as subtarefas na mesma query de forma eficiente
+    result = await db.execute(select(Task).options(selectinload(Task.subtasks)))
+    tasks = result.scalars().all()
+    return tasks
+
+
+@app.patch("/api/tasks/{task_id}", response_model=schemas.TaskResponse)
+async def update_task_status(task_id: str, task_update: schemas.TaskUpdate, db: AsyncSession = Depends(get_db)):
+    result = await db.execute(select(Task).options(selectinload(Task.subtasks)).where(Task.id == task_id))
+    task = result.scalars().first()
+    
+    if not task:
+        raise HTTPException(status_code=404, detail="Tarefa não encontrada")
+        
+    task.status = task_update.status
+    await db.commit()
+    await db.refresh(task)
+    return task
+
+
+@app.patch("/api/subtasks/{subtask_id}")
+async def toggle_subtask(subtask_id: int, update_data: schemas.SubtaskUpdate, db: AsyncSession = Depends(get_db)):
+    # Buscar subtarefa
+    result = await db.execute(select(Subtask).where(Subtask.id == subtask_id))
+    subtask = result.scalars().first()
+    
+    if not subtask:
+        raise HTTPException(status_code=404, detail="Subtarefa não encontrada")
+
+    # Se o status já for o que estamos tentando atualizar, apenas retorna
+    if subtask.completed == update_data.completed:
+        return {"message": "Nenhuma alteração feita", "subtask_id": subtask.id}
+
+    # Atualiza a subtarefa
+    subtask.completed = update_data.completed
+    
+    # Motor de Gamificação
+    user_result = await db.execute(select(User).limit(1))
+    user = user_result.scalars().first()
+    
+    if user:
+        if subtask.completed:
+            # Ganha XP
+            user.xp += subtask.xp_reward
+            user.today_xp += subtask.xp_reward
+            
+            # Level UP
+            while user.xp >= user.required_xp:
+                user.xp -= user.required_xp
+                user.level += 1
+                user.required_xp = int(user.required_xp * 1.5) # Aumenta a dificuldade do próximo nível
+        else:
+            # Perde XP (Desmarcou a tarefa)
+            user.xp -= subtask.xp_reward
+            user.today_xp -= subtask.xp_reward
+            if user.xp < 0:
+                user.xp = 0
+            if user.today_xp < 0:
+                user.today_xp = 0
+
+    await db.commit()
+    
+    # Atualizar o status da Tarefa Pai
+    task_result = await db.execute(select(Task).options(selectinload(Task.subtasks)).where(Task.id == subtask.task_id))
+    parent_task = task_result.scalars().first()
+    
+    if parent_task:
+        all_completed = all(s.completed for s in parent_task.subtasks)
+        any_completed = any(s.completed for s in parent_task.subtasks)
+        
+        new_status = "A Fazer"
+        if all_completed:
+            new_status = "Concluído"
+        elif any_completed:
+            new_status = "Em Andamento"
+            
+        parent_task.status = new_status
+        await db.commit()
+
+    return {"message": "Subtarefa e status atualizados!"}
+
+
+from groq import AsyncGroq
+import json
+
+class TaskRequest(BaseModel):
+    task_text: str
+
 @app.post("/api/breakdown")
-async def breakdown_task(request: TaskRequest):
-    # Endpoint temporário para futura integração com a IA
-    return {
-        "original_task": request.task_text,
-        "status": "success",
-        "subtasks": [
-            {"id": 1, "title": "Passo 1 (Mock)", "completed": False},
-            {"id": 2, "title": "Passo 2 (Mock)", "completed": False}
-        ]
-    }
+async def breakdown_task(request: TaskRequest, db: AsyncSession = Depends(get_db)):
+    api_key = os.getenv("IA_API_KEY")
+    if not api_key:
+        raise HTTPException(status_code=500, detail="Chave da IA (IA_API_KEY) não configurada no servidor.")
+        
+    client = AsyncGroq(api_key=api_key)
+    
+    prompt = f"""
+Você é um gerente de projetos ultra-produtivo que divide grandes objetivos em passos pequenos e acionáveis.
+Analise a seguinte tarefa enviada pelo usuário: "{request.task_text}"
+
+REGRAS ESTritas:
+1. Responda APENAS com um objeto JSON válido. Nada mais.
+2. Se a tarefa for muito vaga, não fizer sentido ou for muito curta para gerar um plano, retorne um pedido de clarificação no formato:
+{{
+    "status": "clarification_needed",
+    "questions": ["Pergunta 1 para clarificar?", "Pergunta 2?"]
+}}
+3. Se a tarefa for clara, divida-a em 3 a 5 subtarefas lógicas, avalie a dificuldade geral e retorne no formato:
+{{
+    "status": "success",
+    "difficulty": "Fácil",  // ou "Médio", "Demorado"
+    "subtasks": [
+        {{ "text": "Nome da subtarefa", "xp_reward": 20 }},
+        {{ "text": "Outra subtarefa", "xp_reward": 30 }}
+    ]
+}}
+* Fácil: +20xp total a +50xp total.
+* Médio: +50xp total a +90xp total.
+* Demorado: +90xp total a +150xp total.
+Distribua a recompensa (xp_reward) entre as subtarefas de acordo.
+"""
+    try:
+        response = await client.chat.completions.create(
+            model="openai/gpt-oss-20b",
+            messages=[{"role": "system", "content": prompt}],
+            response_format={"type": "json_object"},
+            temperature=0.3
+        )
+        
+        ia_content = response.choices[0].message.content
+        ia_data = json.loads(ia_content)
+        
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Erro na IA: {str(e)}")
+        
+    if ia_data.get("status") == "clarification_needed":
+        return ia_data
+        
+    if ia_data.get("status") == "success":
+        import uuid
+        new_task_id = f"TSK-{str(uuid.uuid4())[:4].upper()}"
+        
+        new_task = Task(
+            id=new_task_id,
+            title=request.task_text,
+            description="Criado com Inteligência Artificial",
+            difficulty=ia_data.get("difficulty", "Médio"),
+            status="A Fazer"
+        )
+        db.add(new_task)
+        
+        subtasks_list = []
+        for sub in ia_data.get("subtasks", []):
+            subtasks_list.append(
+                Subtask(task_id=new_task_id, text=sub["text"], xp_reward=sub["xp_reward"])
+            )
+            
+        db.add_all(subtasks_list)
+        await db.commit()
+        
+        result = await db.execute(select(Task).options(selectinload(Task.subtasks)).where(Task.id == new_task_id))
+        saved_task = result.scalars().first()
+        
+        return {
+            "status": "success",
+            "task": saved_task
+        }
+        
+    raise HTTPException(status_code=500, detail="A IA retornou um formato desconhecido.")

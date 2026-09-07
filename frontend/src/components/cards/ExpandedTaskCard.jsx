@@ -62,7 +62,7 @@ export default function ExpandedTaskCard({ task, onToggleSubtask }) {
                   </span>
                 </div>
                 <span className={`font-code-sm text-code-sm shrink-0 ml-space-sm px-space-xs py-space-xxs rounded ${subtask.completed ? 'text-outline bg-surface-container-highest' : 'text-primary bg-primary-container/20'}`}>
-                  +{subtask.xp} XP
+                  +{subtask.xp_reward} XP
                 </span>
               </div>
             ))}

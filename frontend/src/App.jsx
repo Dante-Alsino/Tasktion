@@ -1,108 +1,145 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import Sidebar from './components/Sidebar'
 import Header from './components/Header'
 import GamificationBar from './components/GamificationBar'
 import ExpandedTaskCard from './components/cards/ExpandedTaskCard'
+import AIFeedbackCard from './components/cards/AIFeedbackCard'
 
 function App() {
   const [userStats, setUserStats] = useState({
-    level: 1,
-    xp: 0,
-    requiredXp: 150,
-    streak: 0,
-    record: 0,
-    todayXP: 0,
-    todayTasks: 0,
-    totalTasksToDoToday: 0
+    level: 1, xp: 0, requiredXp: 150, streak: 0, record: 0, todayXP: 0, todayTasks: 0, totalTasksToDoToday: 0
   })
 
   const [tasks, setTasks] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [aiClarification, setAiClarification] = useState(null)
+  const [isProcessing, setIsProcessing] = useState(false)
+  const [originalTaskContext, setOriginalTaskContext] = useState("")
 
-  const handleAddTask = (title) => {
-    // Simulando a IA desmembrando a tarefa
-    const newTask = {
-      id: `TSK-${Math.floor(Math.random() * 1000)}`,
-      title: title,
-      difficulty: 'Médio',
-      status: 'A Fazer',
-      subtasks: [
-        { id: 1, text: 'Pesquisar requisitos iniciais', xp: 20, completed: false },
-        { id: 2, text: 'Configurar ambiente', xp: 30, completed: false },
-        { id: 3, text: 'Implementar funcionalidade base', xp: 50, completed: false }
-      ]
+  const API_URL = "http://localhost:8000/api"
+
+  // Load initial data
+  useEffect(() => {
+    const loadData = async () => {
+      try {
+        const [userRes, tasksRes] = await Promise.all([
+          fetch(`${API_URL}/user`),
+          fetch(`${API_URL}/tasks`)
+        ])
+        
+        if (userRes.ok) {
+          const userData = await userRes.json()
+          // adapt required_xp to requiredXp etc
+          setUserStats({
+            level: userData.level,
+            xp: userData.xp,
+            requiredXp: userData.required_xp,
+            streak: userData.streak,
+            record: userData.record,
+            todayXP: userData.today_xp,
+            todayTasks: userData.today_tasks,
+            totalTasksToDoToday: userData.total_tasks_to_do_today
+          })
+        }
+        
+        if (tasksRes.ok) {
+          const tasksData = await tasksRes.json()
+          setTasks(tasksData)
+        }
+      } catch (error) {
+        console.error("Erro ao carregar dados:", error)
+      } finally {
+        setLoading(false)
+      }
     }
     
-    setTasks([newTask, ...tasks]);
-    setUserStats(prev => ({
-      ...prev,
-      totalTasksToDoToday: prev.totalTasksToDoToday + 1
-    }));
+    loadData()
+  }, [])
+
+  const fetchUserStats = async () => {
+    try {
+      const res = await fetch(`${API_URL}/user`)
+      if (res.ok) {
+        const userData = await res.json()
+        setUserStats(prev => ({
+          ...prev,
+          level: userData.level,
+          xp: userData.xp,
+          requiredXp: userData.required_xp,
+          todayXP: userData.today_xp,
+          todayTasks: userData.today_tasks
+        }))
+      }
+    } catch (e) {
+      console.error(e)
+    }
   }
 
-  const handleToggleSubtask = (taskId, subtaskId) => {
-    setTasks(prevTasks => {
-      let xpGained = 0;
-      let taskCompletedNow = false;
-
-      const newTasks = prevTasks.map(task => {
-        if (task.id === taskId) {
-          const newSubtasks = task.subtasks.map(sub => {
-            if (sub.id === subtaskId) {
-              const isNowCompleted = !sub.completed;
-              xpGained = isNowCompleted ? sub.xp : -sub.xp;
-              return { ...sub, completed: isNowCompleted };
-            }
-            return sub;
-          });
-
-          // Update task status based on subtasks
-          const allCompleted = newSubtasks.every(s => s.completed);
-          const anyCompleted = newSubtasks.some(s => s.completed);
-          
-          let newStatus = 'A Fazer';
-          if (allCompleted) {
-            newStatus = 'Concluído';
-            if (task.status !== 'Concluído') taskCompletedNow = true;
-          } else if (anyCompleted) {
-            newStatus = 'Em Andamento';
-          }
-
-          return { ...task, subtasks: newSubtasks, status: newStatus };
-        }
-        return task;
-      });
-
-      // Update user stats
-      if (xpGained !== 0) {
-        setUserStats(prev => {
-          let newXp = prev.xp + xpGained;
-          let newLevel = prev.level;
-          let newRequiredXp = prev.requiredXp;
-
-          if (newXp >= newRequiredXp) {
-            newLevel += 1;
-            newXp = newXp - newRequiredXp;
-            newRequiredXp = Math.floor(newRequiredXp * 1.5); // Increase required XP for next level
-          } else if (newXp < 0) {
-            newXp = 0; // Don't go below 0 for now
-          }
-
-          return {
-            ...prev,
-            xp: newXp,
-            level: newLevel,
-            requiredXp: newRequiredXp,
-            todayXP: Math.max(0, prev.todayXP + xpGained),
-            todayTasks: taskCompletedNow ? prev.todayTasks + 1 : prev.todayTasks
-          };
-        });
+  const handleAddTask = async (title) => {
+    setIsProcessing(true)
+    setOriginalTaskContext(title)
+    try {
+      const response = await fetch(`${API_URL}/breakdown`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ task_text: title })
+      })
+      
+      const data = await response.json()
+      
+      if (data.status === 'clarification_needed') {
+        setAiClarification({ questions: data.questions })
+      } else if (data.status === 'success') {
+        setTasks([data.task, ...tasks])
+        setAiClarification(null)
       }
+    } catch (error) {
+      console.error("Erro ao gerar tarefa:", error)
+      alert("Falha ao comunicar com a IA. Verifique se o backend está rodando e a API Key configurada.")
+    } finally {
+      setIsProcessing(false)
+    }
+  }
 
-      return newTasks;
-    });
+  const handleClarificationSubmit = async (answers) => {
+    // Junta o contexto original com as respostas do usuário
+    const combinedContext = `Objetivo inicial: ${originalTaskContext}. Detalhes adicionais: ${answers.join(" | ")}`
+    setAiClarification(null)
+    await handleAddTask(combinedContext)
+  }
+
+  const handleToggleSubtask = async (taskId, subtaskId) => {
+    // Encontra o estado atual da subtarefa
+    const task = tasks.find(t => t.id === taskId)
+    const subtask = task.subtasks.find(s => s.id === subtaskId)
+    
+    // Otimista: Atualiza UI instantaneamente (opcional, aqui vamos apenas mandar pra API e recarregar a Task)
+    try {
+      const res = await fetch(`${API_URL}/subtasks/${subtaskId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ completed: !subtask.completed })
+      })
+      
+      if (res.ok) {
+        // Recarregar tarefas para atualizar status e progresso
+        const tasksRes = await fetch(`${API_URL}/tasks`)
+        const tasksData = await tasksRes.json()
+        setTasks(tasksData)
+        
+        // Atualizar XP
+        await fetchUserStats()
+      }
+    } catch (error) {
+      console.error("Erro ao completar subtarefa:", error)
+    }
   }
 
   const activeTasksCount = tasks.filter(t => t.status !== 'Concluído').length;
+
+  if (loading) {
+    return <div className="min-h-screen flex items-center justify-center bg-background text-on-surface">Carregando seus dados...</div>
+  }
 
   return (
     <>
@@ -118,14 +155,29 @@ function App() {
         <main className="relative pt-[107px] w-full px-gutter-desktop pb-space-2xl min-h-screen bg-background">
           <div className="flex flex-col w-full">
             
-            {/* Subtle Ambient Glow Canvas */}
             <div className="relative w-full overflow-hidden">
               <div className="absolute -top-40 right-1/4 w-96 h-96 bg-primary-container/10 rounded-full blur-3xl pointer-events-none -z-10"></div>
-              <div className="absolute top-80 -left-20 w-80 h-80 bg-secondary-container/10 rounded-full blur-3xl pointer-events-none -z-10"></div>
               
               <GamificationBar userStats={userStats} />
               
-              {tasks.length === 0 ? (
+              {isProcessing && (
+                <div className="w-full flex items-center justify-center p-space-xl bg-surface-container-low rounded-2xl mb-space-lg shadow-sm border border-primary/20">
+                  <div className="flex items-center gap-space-md text-primary">
+                    <span className="material-symbols-outlined text-[24px] animate-spin">autorenew</span>
+                    <span className="font-headline-sm">A Inteligência Artificial está arquitetando seu plano...</span>
+                  </div>
+                </div>
+              )}
+
+              {aiClarification && !isProcessing && (
+                <AIFeedbackCard 
+                  data={aiClarification} 
+                  onSubmit={handleClarificationSubmit} 
+                  onCancel={() => setAiClarification(null)}
+                />
+              )}
+              
+              {tasks.length === 0 && !aiClarification && !isProcessing ? (
                 // Empty State
                 <div className="flex flex-col items-center justify-center py-20 text-center">
                   <div className="w-20 h-20 rounded-full bg-surface-container-high flex items-center justify-center text-outline mb-space-lg">
@@ -139,7 +191,6 @@ function App() {
               ) : (
                 // Kanban Layout
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-space-lg">
-                  {/* Coluna A Fazer */}
                   <div className="flex flex-col">
                     <div className="flex items-center justify-between mb-space-md px-space-xs">
                       <span className="font-headline-sm text-headline-sm text-on-surface">A Fazer</span>
@@ -154,7 +205,6 @@ function App() {
                     </div>
                   </div>
 
-                  {/* Coluna Em Andamento */}
                   <div className="flex flex-col">
                     <div className="flex items-center justify-between mb-space-md px-space-xs">
                       <span className="font-headline-sm text-headline-sm text-primary flex items-center gap-2">
@@ -172,7 +222,6 @@ function App() {
                     </div>
                   </div>
 
-                  {/* Coluna Concluído */}
                   <div className="flex flex-col">
                     <div className="flex items-center justify-between mb-space-md px-space-xs opacity-60">
                       <span className="font-headline-sm text-headline-sm text-on-surface-variant flex items-center gap-2">
