@@ -137,9 +137,51 @@ async def toggle_subtask(subtask_id: int, update_data: schemas.SubtaskUpdate, db
             
         parent_task.status = new_status
         await db.commit()
-
     return {"message": "Subtarefa e status atualizados!"}
 
+# --- ETAPA 1 NOVA: CONTROLES MANUAIS ---
+
+@app.delete("/api/tasks/{task_id}")
+async def delete_task(task_id: str, db: AsyncSession = Depends(get_db)):
+    result = await db.execute(select(Task).where(Task.id == task_id))
+    task = result.scalars().first()
+    if not task:
+        raise HTTPException(status_code=404, detail="Tarefa não encontrada")
+    
+    await db.delete(task)
+    await db.commit()
+    return {"message": "Tarefa excluída com sucesso"}
+
+class SubtaskManualRequest(BaseModel):
+    text: str
+    
+@app.post("/api/tasks/{task_id}/subtasks", response_model=schemas.SubtaskResponse)
+async def add_manual_subtask(task_id: str, request: SubtaskManualRequest, db: AsyncSession = Depends(get_db)):
+    result = await db.execute(select(Task).where(Task.id == task_id))
+    if not result.scalars().first():
+        raise HTTPException(status_code=404, detail="Tarefa pai não encontrada")
+        
+    new_subtask = Subtask(
+        task_id=task_id,
+        text=request.text,
+        xp_reward=10, # Passo manual fixado em 10 XP
+        completed=False
+    )
+    
+    db.add(new_subtask)
+    await db.commit()
+    await db.refresh(new_subtask)
+    
+    # Atualizar o status da Tarefa Pai (se todas estavam concluidas, agora não estão mais)
+    task_result = await db.execute(select(Task).options(selectinload(Task.subtasks)).where(Task.id == task_id))
+    parent_task = task_result.scalars().first()
+    if parent_task:
+        parent_task.status = "Em Andamento" if any(s.completed for s in parent_task.subtasks) else "A Fazer"
+        await db.commit()
+        
+    return new_subtask
+
+# --- ETAPA 3: IA ---
 
 from groq import AsyncGroq
 import json

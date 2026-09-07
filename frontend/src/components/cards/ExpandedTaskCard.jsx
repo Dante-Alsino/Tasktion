@@ -1,4 +1,9 @@
-export default function ExpandedTaskCard({ task, onToggleSubtask }) {
+import { useState } from 'react';
+
+export default function ExpandedTaskCard({ task, onToggleSubtask, onDeleteTask, onAddSubtask }) {
+  const [showAddStep, setShowAddStep] = useState(false);
+  const [newStepText, setNewStepText] = useState("");
+
   const completedCount = task.subtasks.filter(t => t.completed).length;
   const totalCount = task.subtasks.length;
   const progressPercent = totalCount > 0 ? Math.round((completedCount / totalCount) * 100) : 0;
@@ -10,6 +15,15 @@ export default function ExpandedTaskCard({ task, onToggleSubtask }) {
   };
 
   const priorityColor = priorityColors[task.difficulty] || 'bg-primary';
+
+  const handleAddSubmit = (e) => {
+    e.preventDefault();
+    if (newStepText.trim()) {
+      onAddSubtask(task.id, newStepText);
+      setNewStepText("");
+      setShowAddStep(false);
+    }
+  };
 
   return (
     <article className="break-inside-avoid bg-surface-container-low rounded-2xl p-space-lg transition-all duration-200 shadow-sm flex flex-col justify-between mb-space-lg">
@@ -26,6 +40,9 @@ export default function ExpandedTaskCard({ task, onToggleSubtask }) {
               <span>{task.status}</span>
             </div>
           </div>
+          <button onClick={() => onDeleteTask(task.id)} className="text-outline hover:text-error transition-colors" title="Excluir Tarefa">
+             <span className="material-symbols-outlined text-[18px]">delete</span>
+          </button>
         </div>
 
         {/* Title & Context */}
@@ -70,13 +87,31 @@ export default function ExpandedTaskCard({ task, onToggleSubtask }) {
         )}
       </div>
 
+      {showAddStep && (
+        <form onSubmit={handleAddSubmit} className="flex gap-2 mb-space-md">
+          <input 
+            type="text" 
+            autoFocus
+            className="flex-1 bg-surface-container-highest rounded-lg px-3 py-2 text-sm text-on-surface focus:outline-none focus:ring-1 focus:ring-primary"
+            placeholder="Nome do passo..."
+            value={newStepText}
+            onChange={(e) => setNewStepText(e.target.value)}
+          />
+          <button type="submit" className="bg-primary text-on-primary rounded-lg px-3 py-2 text-sm font-medium">Salvar</button>
+          <button type="button" onClick={() => setShowAddStep(false)} className="text-outline hover:text-on-surface px-2">Cancelar</button>
+        </form>
+      )}
+
       {/* Subtask Bottom Actions */}
       <div className="flex items-center justify-between gap-space-sm pt-space-xs flex-wrap">
-        <button className="flex items-center gap-space-xs px-space-md py-space-xs rounded-xl bg-surface-container-high hover:bg-surface-variant text-on-surface-variant hover:text-on-surface font-body-sm text-body-sm transition-colors" type="button">
+        <button 
+          onClick={() => setShowAddStep(true)}
+          className="flex items-center gap-space-xs px-space-md py-space-xs rounded-xl bg-surface-container-high hover:bg-surface-variant text-on-surface-variant hover:text-on-surface font-body-sm text-body-sm transition-colors" type="button"
+        >
           <span className="material-symbols-outlined text-[16px]">add</span>
           <span>Adicionar passo</span>
         </button>
-        <button className="flex items-center gap-space-xs px-space-md py-space-xs rounded-xl bg-primary-container/20 hover:bg-primary-container text-primary hover:text-on-primary-container font-label-md text-label-md transition-all" type="button">
+        <button className="flex items-center gap-space-xs px-space-md py-space-xs rounded-xl bg-primary-container/20 hover:bg-primary-container text-primary hover:text-on-primary-container font-label-md text-label-md transition-all opacity-50 cursor-not-allowed" type="button" title="Em breve">
           <span className="material-symbols-outlined text-[16px]">auto_awesome</span>
           <span>Reestruturar</span>
         </button>

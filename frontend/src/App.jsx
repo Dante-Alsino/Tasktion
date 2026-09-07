@@ -135,6 +135,34 @@ function App() {
     }
   }
 
+  const handleDeleteTask = async (taskId) => {
+    try {
+      const res = await fetch(`${API_URL}/tasks/${taskId}`, { method: 'DELETE' })
+      if (res.ok) {
+        setTasks(prev => prev.filter(t => t.id !== taskId))
+      }
+    } catch (error) {
+      console.error("Erro ao excluir tarefa:", error)
+    }
+  }
+
+  const handleAddSubtask = async (taskId, text) => {
+    try {
+      const res = await fetch(`${API_URL}/tasks/${taskId}/subtasks`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text })
+      })
+      if (res.ok) {
+        const tasksRes = await fetch(`${API_URL}/tasks`)
+        const tasksData = await tasksRes.json()
+        setTasks(tasksData)
+      }
+    } catch (error) {
+      console.error("Erro ao adicionar passo manual:", error)
+    }
+  }
+
   const activeTasksCount = tasks.filter(t => t.status !== 'Concluído').length;
 
   if (loading) {
@@ -200,7 +228,7 @@ function App() {
                     </div>
                     <div>
                       {tasks.filter(t => t.status === 'A Fazer').map(task => (
-                        <ExpandedTaskCard key={task.id} task={task} onToggleSubtask={handleToggleSubtask} />
+                        <ExpandedTaskCard key={task.id} task={task} onToggleSubtask={handleToggleSubtask} onDeleteTask={handleDeleteTask} onAddSubtask={handleAddSubtask} />
                       ))}
                     </div>
                   </div>
@@ -217,7 +245,7 @@ function App() {
                     </div>
                     <div>
                       {tasks.filter(t => t.status === 'Em Andamento').map(task => (
-                        <ExpandedTaskCard key={task.id} task={task} onToggleSubtask={handleToggleSubtask} />
+                        <ExpandedTaskCard key={task.id} task={task} onToggleSubtask={handleToggleSubtask} onDeleteTask={handleDeleteTask} onAddSubtask={handleAddSubtask} />
                       ))}
                     </div>
                   </div>
@@ -234,7 +262,7 @@ function App() {
                     </div>
                     <div className="opacity-75">
                       {tasks.filter(t => t.status === 'Concluído').map(task => (
-                        <ExpandedTaskCard key={task.id} task={task} onToggleSubtask={handleToggleSubtask} />
+                        <ExpandedTaskCard key={task.id} task={task} onToggleSubtask={handleToggleSubtask} onDeleteTask={handleDeleteTask} onAddSubtask={handleAddSubtask} />
                       ))}
                     </div>
                   </div>
