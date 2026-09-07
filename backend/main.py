@@ -120,7 +120,25 @@ async def toggle_subtask(subtask_id: int, update_data: schemas.SubtaskUpdate, db
                 user.today_xp = 0
 
     await db.commit()
-    return {"message": "Subtarefa atualizada e Gamificação processada!"}
+    
+    # Atualizar o status da Tarefa Pai
+    task_result = await db.execute(select(Task).options(selectinload(Task.subtasks)).where(Task.id == subtask.task_id))
+    parent_task = task_result.scalars().first()
+    
+    if parent_task:
+        all_completed = all(s.completed for s in parent_task.subtasks)
+        any_completed = any(s.completed for s in parent_task.subtasks)
+        
+        new_status = "A Fazer"
+        if all_completed:
+            new_status = "Concluído"
+        elif any_completed:
+            new_status = "Em Andamento"
+            
+        parent_task.status = new_status
+        await db.commit()
+
+    return {"message": "Subtarefa e status atualizados!"}
 
 
 from groq import AsyncGroq
