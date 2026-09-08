@@ -1,33 +1,40 @@
+import { NavLink } from 'react-router-dom';
+
 export default function Sidebar({ userStats }) {
   const { level, xp, requiredXp, todayXP } = userStats;
   const progressPercent = Math.min(100, Math.round((xp / requiredXp) * 100));
+
+  const getNavLinkClass = ({ isActive }) =>
+    isActive
+      ? "flex items-center gap-space-md px-space-md py-space-sm rounded-lg transition-all bg-surface-container-high text-on-surface font-headline-sm"
+      : "flex items-center gap-space-md px-space-md py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-all";
 
   return (
     <aside className="fixed left-0 top-0 h-full w-sidebar-width bg-surface-container-lowest z-40 flex flex-col justify-between shadow-[0_1px_8px_rgba(0,0,0,0.04)]">
       <div className="flex flex-col gap-space-lg pt-space-xl">
         <div className="px-gutter-desktop flex items-center justify-between">
           <span className="font-label-sm text-label-sm uppercase tracking-wider text-outline">Workspace</span>
-          <button className="text-on-surface-variant hover:text-on-surface transition-colors">
+          <button className="text-on-surface-variant hover:text-on-surface transition-colors" title="Configurações em breve">
             <span className="material-symbols-outlined text-[18px]">tune</span>
           </button>
         </div>
-        <nav className="flex flex-col gap-space-xs px-space-md" data-active-classes="bg-surface-container-high text-on-surface font-headline-sm">
-          <a aria-current="page" className="flex items-center gap-space-md px-space-md py-space-sm rounded-lg transition-all bg-surface-container-high text-on-surface font-headline-sm" data-path="todas-as-tarefas" href="#">
+        <nav className="flex flex-col gap-space-xs px-space-md">
+          <NavLink to="/" className={getNavLinkClass}>
             <span className="material-symbols-outlined text-[20px]">checklist</span>
             <span className="font-body-md text-body-md">Tarefas</span>
-          </a>
-          <a className="flex items-center gap-space-md px-space-md py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-all" data-path="foco-de-ia" href="#">
+          </NavLink>
+          <NavLink to="/foco" className={getNavLinkClass}>
             <span className="material-symbols-outlined text-[20px] text-primary">psychology</span>
             <span className="font-body-md text-body-md">Foco de IA</span>
-          </a>
-          <a className="flex items-center gap-space-md px-space-md py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-all" data-path="analytics-e-xp" href="#">
+          </NavLink>
+          <NavLink to="/progresso" className={getNavLinkClass}>
             <span className="material-symbols-outlined text-[20px]">insights</span>
             <span className="font-body-md text-body-md">Progresso & XP</span>
-          </a>
-          <a className="flex items-center gap-space-md px-space-md py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-all" data-path="configuracoes" href="#">
+          </NavLink>
+          <NavLink to="/configuracoes" className={getNavLinkClass}>
             <span className="material-symbols-outlined text-[20px]">settings</span>
             <span className="font-body-md text-body-md">Configurações</span>
-          </a>
+          </NavLink>
         </nav>
       </div>
       <div className="p-space-base m-space-md rounded-xl bg-surface-container-low flex flex-col gap-space-xs">
