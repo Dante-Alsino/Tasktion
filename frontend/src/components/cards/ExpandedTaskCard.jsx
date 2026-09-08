@@ -1,8 +1,11 @@
 import { useState } from 'react';
 
-export default function ExpandedTaskCard({ task, onToggleSubtask, onDeleteTask, onAddSubtask }) {
+export default function ExpandedTaskCard({ task, onToggleSubtask, onDeleteTask, onAddSubtask, onRestructureTask }) {
   const [showAddStep, setShowAddStep] = useState(false);
   const [newStepText, setNewStepText] = useState("");
+
+  const [showRestructure, setShowRestructure] = useState(false);
+  const [restructureFeedback, setRestructureFeedback] = useState("");
 
   const completedCount = task.subtasks.filter(t => t.completed).length;
   const totalCount = task.subtasks.length;
@@ -22,6 +25,15 @@ export default function ExpandedTaskCard({ task, onToggleSubtask, onDeleteTask, 
       onAddSubtask(task.id, newStepText);
       setNewStepText("");
       setShowAddStep(false);
+    }
+  };
+
+  const handleRestructureSubmit = (e) => {
+    e.preventDefault();
+    if (restructureFeedback.trim()) {
+      onRestructureTask(task.id, restructureFeedback);
+      setRestructureFeedback("");
+      setShowRestructure(false);
     }
   };
 
@@ -102,16 +114,39 @@ export default function ExpandedTaskCard({ task, onToggleSubtask, onDeleteTask, 
         </form>
       )}
 
+      {showRestructure && (
+        <form onSubmit={handleRestructureSubmit} className="flex flex-col gap-2 mb-space-md bg-surface-container-high p-space-sm rounded-xl">
+          <span className="font-label-sm text-label-sm text-primary flex items-center gap-1">
+            <span className="material-symbols-outlined text-[14px]">auto_awesome</span>
+            Como a IA deve reestruturar?
+          </span>
+          <textarea 
+            autoFocus
+            className="w-full bg-surface-container-lowest rounded-lg px-3 py-2 text-sm text-on-surface focus:outline-none focus:ring-1 focus:ring-primary resize-none h-16"
+            placeholder="Ex: Menos passos, focado em backend..."
+            value={restructureFeedback}
+            onChange={(e) => setRestructureFeedback(e.target.value)}
+          />
+          <div className="flex justify-end gap-2 mt-1">
+            <button type="button" onClick={() => setShowRestructure(false)} className="text-outline hover:text-on-surface px-3 py-1.5 text-sm">Cancelar</button>
+            <button type="submit" className="bg-primary text-on-primary rounded-lg px-4 py-1.5 text-sm font-medium">Gerar Novo Plano</button>
+          </div>
+        </form>
+      )}
+
       {/* Subtask Bottom Actions */}
       <div className="flex items-center justify-between gap-space-sm pt-space-xs flex-wrap">
         <button 
-          onClick={() => setShowAddStep(true)}
+          onClick={() => { setShowAddStep(true); setShowRestructure(false); }}
           className="flex items-center gap-space-xs px-space-md py-space-xs rounded-xl bg-surface-container-high hover:bg-surface-variant text-on-surface-variant hover:text-on-surface font-body-sm text-body-sm transition-colors" type="button"
         >
           <span className="material-symbols-outlined text-[16px]">add</span>
           <span>Adicionar passo</span>
         </button>
-        <button className="flex items-center gap-space-xs px-space-md py-space-xs rounded-xl bg-primary-container/20 hover:bg-primary-container text-primary hover:text-on-primary-container font-label-md text-label-md transition-all opacity-50 cursor-not-allowed" type="button" title="Em breve">
+        <button 
+          onClick={() => { setShowRestructure(true); setShowAddStep(false); }}
+          className="flex items-center gap-space-xs px-space-md py-space-xs rounded-xl bg-primary-container/20 hover:bg-primary-container text-primary hover:text-on-primary-container font-label-md text-label-md transition-all" type="button"
+        >
           <span className="material-symbols-outlined text-[16px]">auto_awesome</span>
           <span>Reestruturar</span>
         </button>
