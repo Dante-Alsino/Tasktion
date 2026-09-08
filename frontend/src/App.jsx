@@ -135,6 +135,56 @@ function App() {
     }
   }
 
+  const handleDeleteTask = async (taskId) => {
+    try {
+      const res = await fetch(`${API_URL}/tasks/${taskId}`, { method: 'DELETE' })
+      if (res.ok) {
+        setTasks(prev => prev.filter(t => t.id !== taskId))
+      }
+    } catch (error) {
+      console.error("Erro ao excluir tarefa:", error)
+    }
+  }
+
+  const handleAddSubtask = async (taskId, text) => {
+    try {
+      const res = await fetch(`${API_URL}/tasks/${taskId}/subtasks`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text })
+      })
+      if (res.ok) {
+        const tasksRes = await fetch(`${API_URL}/tasks`)
+        const tasksData = await tasksRes.json()
+        setTasks(tasksData)
+      }
+    } catch (error) {
+      console.error("Erro ao adicionar passo manual:", error)
+    }
+  }
+
+  const handleRestructureTask = async (taskId, feedback) => {
+    setIsProcessing(true)
+    try {
+      const res = await fetch(`${API_URL}/tasks/${taskId}/rebuild`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ feedback })
+      })
+      if (res.ok) {
+        const tasksRes = await fetch(`${API_URL}/tasks`)
+        const tasksData = await tasksRes.json()
+        setTasks(tasksData)
+      } else {
+        alert("Falha ao reestruturar tarefa com a IA.")
+      }
+    } catch (error) {
+      console.error("Erro ao reestruturar:", error)
+    } finally {
+      setIsProcessing(false)
+    }
+  }
+
   const activeTasksCount = tasks.filter(t => t.status !== 'Concluído').length;
 
   if (loading) {
@@ -200,7 +250,7 @@ function App() {
                     </div>
                     <div>
                       {tasks.filter(t => t.status === 'A Fazer').map(task => (
-                        <ExpandedTaskCard key={task.id} task={task} onToggleSubtask={handleToggleSubtask} />
+                        <ExpandedTaskCard key={task.id} task={task} onToggleSubtask={handleToggleSubtask} onDeleteTask={handleDeleteTask} onAddSubtask={handleAddSubtask} onRestructureTask={handleRestructureTask} />
                       ))}
                     </div>
                   </div>
@@ -217,7 +267,7 @@ function App() {
                     </div>
                     <div>
                       {tasks.filter(t => t.status === 'Em Andamento').map(task => (
-                        <ExpandedTaskCard key={task.id} task={task} onToggleSubtask={handleToggleSubtask} />
+                        <ExpandedTaskCard key={task.id} task={task} onToggleSubtask={handleToggleSubtask} onDeleteTask={handleDeleteTask} onAddSubtask={handleAddSubtask} onRestructureTask={handleRestructureTask} />
                       ))}
                     </div>
                   </div>
@@ -234,7 +284,7 @@ function App() {
                     </div>
                     <div className="opacity-75">
                       {tasks.filter(t => t.status === 'Concluído').map(task => (
-                        <ExpandedTaskCard key={task.id} task={task} onToggleSubtask={handleToggleSubtask} />
+                        <ExpandedTaskCard key={task.id} task={task} onToggleSubtask={handleToggleSubtask} onDeleteTask={handleDeleteTask} onAddSubtask={handleAddSubtask} onRestructureTask={handleRestructureTask} />
                       ))}
                     </div>
                   </div>

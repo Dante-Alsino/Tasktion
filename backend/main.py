@@ -137,12 +137,126 @@ async def toggle_subtask(subtask_id: int, update_data: schemas.SubtaskUpdate, db
             
         parent_task.status = new_status
         await db.commit()
-
     return {"message": "Subtarefa e status atualizados!"}
 
+# --- ETAPA 1 NOVA: CONTROLES MANUAIS ---
+
+@app.delete("/api/tasks/{task_id}")
+async def delete_task(task_id: str, db: AsyncSession = Depends(get_db)):
+    result = await db.execute(select(Task).where(Task.id == task_id))
+    task = result.scalars().first()
+    if not task:
+        raise HTTPException(status_code=404, detail="Tarefa não encontrada")
+    
+    await db.delete(task)
+    await db.commit()
+    return {"message": "Tarefa excluída com sucesso"}
+
+class SubtaskManualRequest(BaseModel):
+    text: str
+    
+@app.post("/api/tasks/{task_id}/subtasks", response_model=schemas.SubtaskResponse)
+async def add_manual_subtask(task_id: str, request: SubtaskManualRequest, db: AsyncSession = Depends(get_db)):
+    result = await db.execute(select(Task).where(Task.id == task_id))
+    if not result.scalars().first():
+        raise HTTPException(status_code=404, detail="Tarefa pai não encontrada")
+        
+    new_subtask = Subtask(
+        task_id=task_id,
+        text=request.text,
+        xp_reward=10, # Passo manual fixado em 10 XP
+        completed=False
+    )
+    
+    db.add(new_subtask)
+    await db.commit()
+    await db.refresh(new_subtask)
+    
+    # Atualizar o status da Tarefa Pai (se todas estavam concluidas, agora não estão mais)
+    task_result = await db.execute(select(Task).options(selectinload(Task.subtasks)).where(Task.id == task_id))
+    parent_task = task_result.scalars().first()
+    if parent_task:
+        parent_task.status = "Em Andamento" if any(s.completed for s in parent_task.subtasks) else "A Fazer"
+        await db.commit()
+        
+    return new_subtask
+
+# --- ETAPA 3: IA ---
 
 from groq import AsyncGroq
 import json
+
+# --- ETAPA 2 NOVA: AÇÕES AVANÇADAS (IA) ---
+
+class RebuildRequest(BaseModel):
+    feedback: str
+
+from sqlalchemy import delete
+
+@app.post("/api/tasks/{task_id}/rebuild")
+async def rebuild_task(task_id: str, request: RebuildRequest, db: AsyncSession = Depends(get_db)):
+    api_key = os.getenv("IA_API_KEY")
+    if not api_key:
+        raise HTTPException(status_code=500, detail="Chave da IA não configurada.")
+        
+    result = await db.execute(select(Task).where(Task.id == task_id))
+    task = result.scalars().first()
+    if not task:
+        raise HTTPException(status_code=404, detail="Tarefa não encontrada")
+        
+    client = AsyncGroq(api_key=api_key)
+    
+    prompt = f"""
+Você é um gerente de projetos ultra-produtivo.
+Você havia criado um plano para a tarefa: "{task.title}".
+O usuário solicitou uma mudança no plano: "{request.feedback}".
+
+REGRAS ESTritas:
+1. Responda APENAS com um objeto JSON válido.
+2. Divida a tarefa em 3 a 5 novas subtarefas baseadas no feedback, avalie a dificuldade geral e retorne no formato:
+{{
+    "status": "success",
+    "difficulty": "Fácil",
+    "subtasks": [
+        {{ "text": "Novo passo", "xp_reward": 20 }}
+    ]
+}}
+* Fácil: +20xp a +50xp total.
+* Médio: +50xp a +90xp total.
+* Demorado: +90xp a +150xp total.
+"""
+    try:
+        response = await client.chat.completions.create(
+            model="openai/gpt-oss-20b",
+            messages=[{"role": "system", "content": prompt}],
+            response_format={"type": "json_object"},
+            temperature=0.4
+        )
+        ia_data = json.loads(response.choices[0].message.content)
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Erro na IA: {str(e)}")
+        
+    if ia_data.get("status") == "success":
+        # Delete old subtasks
+        await db.execute(delete(Subtask).where(Subtask.task_id == task_id))
+        
+        # Update parent task
+        task.difficulty = ia_data.get("difficulty", "Médio")
+        task.status = "A Fazer" # Reset status since it's a new plan
+        
+        # Add new subtasks
+        subtasks_list = [
+            Subtask(task_id=task_id, text=sub["text"], xp_reward=sub["xp_reward"])
+            for sub in ia_data.get("subtasks", [])
+        ]
+        db.add_all(subtasks_list)
+        await db.commit()
+        
+        task_res = await db.execute(select(Task).options(selectinload(Task.subtasks)).where(Task.id == task_id))
+        return {"status": "success", "task": task_res.scalars().first()}
+        
+    raise HTTPException(status_code=500, detail="Formato desconhecido retornado pela IA")
+
 
 class TaskRequest(BaseModel):
     task_text: str
