@@ -1,0 +1,5 @@
+# Dependências de desenvolvimento e testes (instaladas apenas no stage `dev` do Dockerfile).
+-r requirements.txt
+pytest>=8.2,<9.0
+pytest-asyncio>=0.24,<2.0
+pytest-cov>=5.0,<7.0

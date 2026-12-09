@@ -1,0 +1,105 @@
+"""Testes unitários da configuração tipada (`app.core.config`)."""
+
+import pytest
+from pydantic import ValidationError
+
+from app.core.config import INSECURE_DEV_JWT_SECRET, Settings
+
+pytestmark = pytest.mark.unit
+
+STRONG_SECRET = "x" * 48
+SETTINGS_ENV_VARS = [
+    "ENVIRONMENT",
+    "DATABASE_URL",
+    "SQL_ECHO",
+    "JWT_SECRET_KEY",
+    "JWT_ALGORITHM",
+    "JWT_EXPIRE_MINUTES",
+    "CORS_ORIGINS",
+    "IA_PROVIDER",
+    "IA_MODEL",
+    "IA_API_KEY",
+    "OLLAMA_BASE_URL",
+]
+
+
+@pytest.fixture(autouse=True)
+def clean_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Isola os testes do ambiente do container (docker-compose define várias variáveis)."""
+    for name in SETTINGS_ENV_VARS:
+        monkeypatch.delenv(name, raising=False)
+
+
+def make_settings(**overrides) -> Settings:
+    return Settings(_env_file=None, **overrides)
+
+
+def test_sql_echo_is_disabled_by_default() -> None:
+    assert make_settings().SQL_ECHO is False
+
+
+def test_sql_echo_can_be_enabled_via_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("SQL_ECHO", "true")
+    assert make_settings().SQL_ECHO is True
+
+
+def test_cors_origins_accept_comma_separated_string(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("CORS_ORIGINS", "http://a.com, http://b.com ,")
+    assert make_settings().CORS_ORIGINS == ["http://a.com", "http://b.com"]
+
+
+def test_default_cors_origins_are_explicit_and_not_wildcard() -> None:
+    origins = make_settings().CORS_ORIGINS
+    assert origins
+    assert "*" not in origins
+
+
+def test_database_url_requires_async_driver() -> None:
+    with pytest.raises(ValidationError, match="postgresql\\+asyncpg"):
+        make_settings(DATABASE_URL="postgresql://u:p@localhost/db")
+
+
+def test_empty_ia_api_key_becomes_none(monkeypatch: pytest.MonkeyPatch) -> None:
+    # docker compose repassa variáveis não definidas como string vazia.
+    monkeypatch.setenv("IA_API_KEY", "")
+    assert make_settings().IA_API_KEY is None
+
+
+def test_ia_api_key_is_never_leaked_in_repr() -> None:
+    settings = make_settings(IA_API_KEY="gsk_super_secret")
+    assert "gsk_super_secret" not in repr(settings)
+    assert settings.IA_API_KEY.get_secret_value() == "gsk_super_secret"
+
+
+def test_development_allows_default_dev_secret() -> None:
+    settings = make_settings(ENVIRONMENT="development")
+    assert settings.JWT_SECRET_KEY == INSECURE_DEV_JWT_SECRET
+
+
+def test_production_rejects_default_dev_secret() -> None:
+    with pytest.raises(ValidationError, match="JWT_SECRET_KEY"):
+        make_settings(ENVIRONMENT="production")
+
+
+def test_production_rejects_short_secret() -> None:
+    with pytest.raises(ValidationError, match="JWT_SECRET_KEY"):
+        make_settings(ENVIRONMENT="production", JWT_SECRET_KEY="short")
+
+
+def test_production_rejects_wildcard_cors() -> None:
+    with pytest.raises(ValidationError, match="CORS_ORIGINS"):
+        make_settings(ENVIRONMENT="production", JWT_SECRET_KEY=STRONG_SECRET, CORS_ORIGINS=["*"])
+
+
+def test_production_accepts_strong_secret_and_explicit_origins() -> None:
+    settings = make_settings(
+        ENVIRONMENT="production",
+        JWT_SECRET_KEY=STRONG_SECRET,
+        CORS_ORIGINS=["https://tasktion.example.com"],
+    )
+    assert settings.ENVIRONMENT == "production"
+
+
+def test_unknown_ai_provider_is_rejected() -> None:
+    with pytest.raises(ValidationError):
+        make_settings(IA_PROVIDER="skynet")
