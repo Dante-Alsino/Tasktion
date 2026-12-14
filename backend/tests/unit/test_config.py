@@ -100,6 +100,11 @@ def test_production_accepts_strong_secret_and_explicit_origins() -> None:
     assert settings.ENVIRONMENT == "production"
 
 
+@pytest.mark.parametrize("provider", ["groq", "openai", "gemini", "openrouter", "ollama"])
+def test_all_five_ai_providers_are_accepted(provider: str) -> None:
+    assert make_settings(IA_PROVIDER=provider).IA_PROVIDER == provider
+
+
 def test_unknown_ai_provider_is_rejected() -> None:
     with pytest.raises(ValidationError):
         make_settings(IA_PROVIDER="skynet")

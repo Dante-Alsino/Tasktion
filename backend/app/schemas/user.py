@@ -8,7 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 
 from app.core.security import mask_api_key
 
-AIProvider = Literal["groq", "openrouter", "ollama"]
+AIProvider = Literal["groq", "openai", "gemini", "openrouter", "ollama"]
 AIStyle = Literal["micro", "balanced", "technical"]
 ThemeMode = Literal["dark", "light"]
 

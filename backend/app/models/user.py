@@ -61,7 +61,8 @@ class UserSettings(Base):
     __tablename__ = "user_settings"
     __table_args__ = (
         CheckConstraint(
-            "ai_provider IN ('groq', 'openrouter', 'ollama')", name="ai_provider_valid"
+            "ai_provider IN ('groq', 'openai', 'gemini', 'openrouter', 'ollama')",
+            name="ai_provider_valid",
         ),
         CheckConstraint("ai_style IN ('micro', 'balanced', 'technical')", name="ai_style_valid"),
         CheckConstraint("theme IN ('dark', 'light')", name="theme_valid"),

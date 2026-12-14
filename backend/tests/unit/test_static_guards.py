@@ -83,4 +83,17 @@ def test_each_route_and_service_function_has_at_most_one_commit() -> None:
     assert not offenders, f"Funções com múltiplos commits não atômicos: {offenders}"
 
 
+def test_alembic_revision_chain_is_linear_and_single_head() -> None:
+    """Garante que todas as migrations Alembic formam uma cadeia linear com head único."""
+    from alembic.config import Config
+    from alembic.script import ScriptDirectory
+
+    cfg = Config(str(BACKEND_DIR / "alembic.ini"))
+    cfg.set_main_option("script_location", str(BACKEND_DIR / "alembic"))
+    script = ScriptDirectory.from_config(cfg)
+    assert script.get_heads() == ["0002"]
+    assert [rev.revision for rev in script.walk_revisions()] == ["0002", "0001"]
+
+
+
 

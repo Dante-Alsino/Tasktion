@@ -1,5 +1,20 @@
 """Schemas Pydantic v2 da API Tasktion."""
 
+from app.schemas.ai import (
+    AIBreakdownRequest,
+    AIBreakdownResponse,
+    AIBreakdownResult,
+    AIBreakdownSuccessPayload,
+    AIClarificationNeededPayload,
+    AIErrorResponse,
+    AISubtaskDraft,
+    AITestConnectionRequest,
+    AITestConnectionResponse,
+    TaskRebuildRequest,
+    TaskRebuildResponse,
+    validate_ai_breakdown_payload,
+    validate_ai_rebuild_payload,
+)
 from app.schemas.auth import LoginRequest, RegisterRequest, TokenResponse
 from app.schemas.gamification import UnlockedBadgeResponse, UserStatsResponse
 from app.schemas.task import (
@@ -22,6 +37,15 @@ from app.schemas.task import (
 from app.schemas.user import UserResponse, UserSettingsResponse, UserSettingsUpdate
 
 __all__ = [
+    "AIBreakdownRequest",
+    "AIBreakdownResponse",
+    "AIBreakdownResult",
+    "AIBreakdownSuccessPayload",
+    "AIClarificationNeededPayload",
+    "AIErrorResponse",
+    "AISubtaskDraft",
+    "AITestConnectionRequest",
+    "AITestConnectionResponse",
     "LoginRequest",
     "RegisterRequest",
     "SubtaskCreate",
@@ -34,6 +58,8 @@ __all__ = [
     "TaskCreate",
     "TaskDeleteResponse",
     "TaskDifficulty",
+    "TaskRebuildRequest",
+    "TaskRebuildResponse",
     "TaskReorderItem",
     "TaskReorderRequest",
     "TaskResponse",
@@ -45,4 +71,6 @@ __all__ = [
     "UserSettingsResponse",
     "UserSettingsUpdate",
     "UserStatsResponse",
+    "validate_ai_breakdown_payload",
+    "validate_ai_rebuild_payload",
 ]
