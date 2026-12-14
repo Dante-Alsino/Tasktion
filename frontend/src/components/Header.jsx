@@ -1,7 +1,32 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import { useLocation } from 'react-router-dom';
 
 export default function Header({ userStats, activeTasksCount, onAddTask }) {
   const [inputValue, setInputValue] = useState('');
+  const [isDarkMode, setIsDarkMode] = useState(true);
+
+  useEffect(() => {
+    const savedTheme = localStorage.getItem('theme');
+    if (savedTheme === 'light') {
+      setIsDarkMode(false);
+      document.documentElement.classList.remove('dark');
+    } else {
+      setIsDarkMode(true);
+      document.documentElement.classList.add('dark');
+    }
+  }, []);
+
+  const toggleTheme = () => {
+    if (isDarkMode) {
+      document.documentElement.classList.remove('dark');
+      localStorage.setItem('theme', 'light');
+      setIsDarkMode(false);
+    } else {
+      document.documentElement.classList.add('dark');
+      localStorage.setItem('theme', 'dark');
+      setIsDarkMode(true);
+    }
+  };
 
   const handleCreateTask = () => {
     if (inputValue.trim()) {
@@ -16,6 +41,15 @@ export default function Header({ userStats, activeTasksCount, onAddTask }) {
       handleCreateTask();
     }
   };
+
+  const location = useLocation();
+  const routeNames = {
+    '/': 'Quadro Kanban',
+    '/foco': 'Foco de IA',
+    '/progresso': 'Progresso & XP',
+    '/configuracoes': 'Configurações'
+  };
+  const currentRouteName = routeNames[location.pathname] || 'Dashboard';
 
   return (
     <header className="fixed top-0 left-sidebar-width right-0 z-30 bg-surface-container-lowest/80 backdrop-blur-xl shadow-[0_1px_8px_rgba(0,0,0,0.04)]">
@@ -52,8 +86,8 @@ export default function Header({ userStats, activeTasksCount, onAddTask }) {
         </div>
         
         <div className="flex items-center gap-space-md shrink-0">
-          <button className="p-space-xs rounded-full text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors" type="button">
-            <span className="material-symbols-outlined text-[20px]">dark_mode</span>
+          <button onClick={toggleTheme} className="p-space-xs rounded-full text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors" type="button" title="Alternar Tema">
+            <span className="material-symbols-outlined text-[20px]">{isDarkMode ? 'light_mode' : 'dark_mode'}</span>
           </button>
           <div className="flex items-center gap-space-xs px-space-md py-space-xs rounded-full bg-surface-container-low">
             <span className="material-symbols-outlined text-primary text-[16px]">military_tech</span>
@@ -66,8 +100,10 @@ export default function Header({ userStats, activeTasksCount, onAddTask }) {
       </div>
       
       <div className="h-11 w-full px-gutter-desktop flex items-center justify-between bg-surface-container-lowest/60 backdrop-blur-md">
-        <nav className="flex items-center gap-space-xs" data-active-classes="bg-surface-container-high text-on-surface font-medium">
-          <a aria-current="page" className="px-space-md py-space-xxs rounded-md transition-colors bg-surface-container-high text-on-surface font-medium" data-path="todas-as-tarefas" href="#">Quadro Kanban</a>
+        <nav className="flex items-center gap-space-xs">
+          <div className="px-space-md py-space-xxs rounded-md bg-surface-container-high text-on-surface font-medium">
+            {currentRouteName}
+          </div>
         </nav>
         <div className="flex items-center gap-space-md font-label-sm text-label-sm text-outline">
           <span>{activeTasksCount} ativas</span>
