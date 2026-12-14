@@ -1,9 +1,27 @@
 import { useState, useEffect } from 'react'
+import { Routes, Route } from 'react-router-dom'
 import Sidebar from './components/Sidebar'
 import Header from './components/Header'
 import GamificationBar from './components/GamificationBar'
 import ExpandedTaskCard from './components/cards/ExpandedTaskCard'
 import AIFeedbackCard from './components/cards/AIFeedbackCard'
+
+function ComingSoon({ title, icon, description }) {
+  return (
+    <div className="flex flex-col items-center justify-center py-32 text-center h-full">
+      <div className="w-24 h-24 rounded-3xl bg-surface-container flex items-center justify-center text-primary mb-space-lg shadow-sm">
+        <span className="material-symbols-outlined text-[48px]">{icon}</span>
+      </div>
+      <h2 className="font-display-sm text-display-sm text-on-surface mb-space-md">{title}</h2>
+      <p className="font-body-lg text-body-lg text-outline max-w-md">
+        {description}
+      </p>
+      <div className="mt-space-lg px-space-md py-space-xs rounded-full bg-surface-container-highest text-on-surface-variant font-label-md text-label-md">
+        Em Desenvolvimento
+      </div>
+    </div>
+  )
+}
 
 function App() {
   const [userStats, setUserStats] = useState({
@@ -227,69 +245,97 @@ function App() {
                 />
               )}
               
-              {tasks.length === 0 && !aiClarification && !isProcessing ? (
-                // Empty State
-                <div className="flex flex-col items-center justify-center py-20 text-center">
-                  <div className="w-20 h-20 rounded-full bg-surface-container-high flex items-center justify-center text-outline mb-space-lg">
-                    <span className="material-symbols-outlined text-[40px]">check_circle</span>
-                  </div>
-                  <h2 className="font-display-xl-mobile text-display-xl-mobile text-on-surface mb-space-md">Sua mesa está limpa.</h2>
-                  <p className="font-body-lg text-body-lg text-outline max-w-md">
-                    Use a barra de busca acima para definir seu próximo objetivo e deixe a IA desmembrá-lo em passos acionáveis.
-                  </p>
-                </div>
-              ) : (
-                // Kanban Layout
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-space-lg">
-                  <div className="flex flex-col">
-                    <div className="flex items-center justify-between mb-space-md px-space-xs">
-                      <span className="font-headline-sm text-headline-sm text-on-surface">A Fazer</span>
-                      <span className="px-space-xs py-space-xxs rounded-full bg-surface-container text-outline font-code-sm text-code-sm">
-                        {tasks.filter(t => t.status === 'A Fazer').length}
-                      </span>
+              <Routes>
+                <Route path="/" element={
+                  tasks.length === 0 && !aiClarification && !isProcessing ? (
+                    // Empty State
+                    <div className="flex flex-col items-center justify-center py-20 text-center">
+                      <div className="w-20 h-20 rounded-full bg-surface-container-high flex items-center justify-center text-outline mb-space-lg">
+                        <span className="material-symbols-outlined text-[40px]">check_circle</span>
+                      </div>
+                      <h2 className="font-display-xl-mobile text-display-xl-mobile text-on-surface mb-space-md">Sua mesa está limpa.</h2>
+                      <p className="font-body-lg text-body-lg text-outline max-w-md">
+                        Use a barra de busca acima para definir seu próximo objetivo e deixe a IA desmembrá-lo em passos acionáveis.
+                      </p>
                     </div>
-                    <div>
-                      {tasks.filter(t => t.status === 'A Fazer').map(task => (
-                        <ExpandedTaskCard key={task.id} task={task} onToggleSubtask={handleToggleSubtask} onDeleteTask={handleDeleteTask} onAddSubtask={handleAddSubtask} onRestructureTask={handleRestructureTask} />
-                      ))}
-                    </div>
-                  </div>
+                  ) : (
+                    // Kanban Layout
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-space-lg">
+                      <div className="flex flex-col">
+                        <div className="flex items-center justify-between mb-space-md px-space-xs">
+                          <span className="font-headline-sm text-headline-sm text-on-surface">A Fazer</span>
+                          <span className="px-space-xs py-space-xxs rounded-full bg-surface-container text-outline font-code-sm text-code-sm">
+                            {tasks.filter(t => t.status === 'A Fazer').length}
+                          </span>
+                        </div>
+                        <div>
+                          {tasks.filter(t => t.status === 'A Fazer').map(task => (
+                            <ExpandedTaskCard key={task.id} task={task} onToggleSubtask={handleToggleSubtask} onDeleteTask={handleDeleteTask} onAddSubtask={handleAddSubtask} onRestructureTask={handleRestructureTask} />
+                          ))}
+                        </div>
+                      </div>
 
-                  <div className="flex flex-col">
-                    <div className="flex items-center justify-between mb-space-md px-space-xs">
-                      <span className="font-headline-sm text-headline-sm text-primary flex items-center gap-2">
-                        <span className="w-2 h-2 rounded-full bg-primary animate-pulse"></span>
-                        Em Andamento
-                      </span>
-                      <span className="px-space-xs py-space-xxs rounded-full bg-primary-container/20 text-primary font-code-sm text-code-sm">
-                        {tasks.filter(t => t.status === 'Em Andamento').length}
-                      </span>
-                    </div>
-                    <div>
-                      {tasks.filter(t => t.status === 'Em Andamento').map(task => (
-                        <ExpandedTaskCard key={task.id} task={task} onToggleSubtask={handleToggleSubtask} onDeleteTask={handleDeleteTask} onAddSubtask={handleAddSubtask} onRestructureTask={handleRestructureTask} />
-                      ))}
-                    </div>
-                  </div>
+                      <div className="flex flex-col">
+                        <div className="flex items-center justify-between mb-space-md px-space-xs">
+                          <span className="font-headline-sm text-headline-sm text-primary flex items-center gap-2">
+                            <span className="w-2 h-2 rounded-full bg-primary animate-pulse"></span>
+                            Em Andamento
+                          </span>
+                          <span className="px-space-xs py-space-xxs rounded-full bg-primary-container/20 text-primary font-code-sm text-code-sm">
+                            {tasks.filter(t => t.status === 'Em Andamento').length}
+                          </span>
+                        </div>
+                        <div>
+                          {tasks.filter(t => t.status === 'Em Andamento').map(task => (
+                            <ExpandedTaskCard key={task.id} task={task} onToggleSubtask={handleToggleSubtask} onDeleteTask={handleDeleteTask} onAddSubtask={handleAddSubtask} onRestructureTask={handleRestructureTask} />
+                          ))}
+                        </div>
+                      </div>
 
-                  <div className="flex flex-col">
-                    <div className="flex items-center justify-between mb-space-md px-space-xs opacity-60">
-                      <span className="font-headline-sm text-headline-sm text-on-surface-variant flex items-center gap-2">
-                        <span className="material-symbols-outlined text-[18px]">done_all</span>
-                        Concluído
-                      </span>
-                      <span className="px-space-xs py-space-xxs rounded-full bg-surface-container text-on-surface-variant font-code-sm text-code-sm">
-                        {tasks.filter(t => t.status === 'Concluído').length}
-                      </span>
+                      <div className="flex flex-col">
+                        <div className="flex items-center justify-between mb-space-md px-space-xs opacity-60">
+                          <span className="font-headline-sm text-headline-sm text-on-surface-variant flex items-center gap-2">
+                            <span className="material-symbols-outlined text-[18px]">done_all</span>
+                            Concluído
+                          </span>
+                          <span className="px-space-xs py-space-xxs rounded-full bg-surface-container text-on-surface-variant font-code-sm text-code-sm">
+                            {tasks.filter(t => t.status === 'Concluído').length}
+                          </span>
+                        </div>
+                        <div className="opacity-75">
+                          {tasks.filter(t => t.status === 'Concluído').map(task => (
+                            <ExpandedTaskCard key={task.id} task={task} onToggleSubtask={handleToggleSubtask} onDeleteTask={handleDeleteTask} onAddSubtask={handleAddSubtask} onRestructureTask={handleRestructureTask} />
+                          ))}
+                        </div>
+                      </div>
                     </div>
-                    <div className="opacity-75">
-                      {tasks.filter(t => t.status === 'Concluído').map(task => (
-                        <ExpandedTaskCard key={task.id} task={task} onToggleSubtask={handleToggleSubtask} onDeleteTask={handleDeleteTask} onAddSubtask={handleAddSubtask} onRestructureTask={handleRestructureTask} />
-                      ))}
-                    </div>
-                  </div>
-                </div>
-              )}
+                  )
+                } />
+                
+                <Route path="/foco" element={
+                  <ComingSoon 
+                    title="Modo Foco IA" 
+                    icon="psychology"
+                    description="Em breve a IA vai organizar a sua agenda do dia bloqueando distrações e selecionando a tarefa mais importante para você atacar agora."
+                  />
+                } />
+                
+                <Route path="/progresso" element={
+                  <ComingSoon 
+                    title="Analytics & XP" 
+                    icon="insights"
+                    description="Um painel completo com seus gráficos de produtividade, histórico de missões e árvore de habilidades gamificada."
+                  />
+                } />
+                
+                <Route path="/configuracoes" element={
+                  <ComingSoon 
+                    title="Configurações do Workspace" 
+                    icon="settings"
+                    description="Personalize o tom de voz da IA, integre com outras ferramentas e configure seu perfil."
+                  />
+                } />
+              </Routes>
             </div>
 
           </div>
