@@ -65,7 +65,7 @@ export default function ExpandedTaskCard({ task, onToggleSubtask, onDeleteTask, 
         {/* Minimal Linear Step Progress */}
         <div className="bg-surface-container-lowest p-space-md rounded-xl mb-space-lg mt-space-md">
           <div className="flex items-center justify-between text-outline mb-space-xs">
-            <span className="font-body-sm text-body-sm text-on-surface-variant">Checklist de Engenharia</span>
+            <span className="font-body-sm text-body-sm text-on-surface-variant">Passos de Ação</span>
             <span className="font-code-sm text-code-sm text-primary">{completedCount} / {totalCount} concluídos ({progressPercent}%)</span>
           </div>
           <div className="w-full h-1.5 rounded-full bg-surface-container-high overflow-hidden">
@@ -82,11 +82,11 @@ export default function ExpandedTaskCard({ task, onToggleSubtask, onDeleteTask, 
                 className="group/item flex items-center justify-between p-space-sm rounded-xl bg-surface-container hover:bg-surface-container-high transition-colors cursor-pointer"
                 onClick={() => onToggleSubtask(task.id, subtask.id)}
               >
-                <div className="flex items-center gap-space-md min-w-0">
+                <div className="flex items-center gap-space-md min-w-0 flex-1">
                   <div className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 transition-transform group-hover/item:scale-105 ${subtask.completed ? 'bg-primary text-on-primary' : 'bg-surface-variant text-outline'}`}>
                     <span className={`material-symbols-outlined text-[14px] transition-opacity ${subtask.completed ? '' : 'opacity-0 group-hover/item:opacity-100'}`}>check</span>
                   </div>
-                  <span className={`font-body-md text-body-md truncate ${subtask.completed ? 'text-on-surface line-through opacity-60' : 'text-on-surface'}`}>
+                  <span className={`font-body-md text-body-md break-words ${subtask.completed ? 'text-on-surface line-through opacity-60' : 'text-on-surface'}`}>
                     {subtask.text}
                   </span>
                 </div>

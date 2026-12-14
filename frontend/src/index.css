@@ -18,6 +18,25 @@
   }
 }
 
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #4a4455 transparent;
+}
+
 ::-webkit-scrollbar {
-  display: none;
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background-color: #4a4455;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background-color: #958da1;
 }

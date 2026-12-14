@@ -21,8 +21,8 @@ export default function Header({ userStats, activeTasksCount, onAddTask }) {
     <header className="fixed top-0 left-sidebar-width right-0 z-30 bg-surface-container-lowest/80 backdrop-blur-xl shadow-[0_1px_8px_rgba(0,0,0,0.04)]">
       <div className="h-space-3xl w-full px-gutter-desktop flex items-center justify-between gap-space-lg">
         <div className="flex items-center gap-space-md shrink-0">
-          <img alt="Aura Task Logo" className="h-8 w-auto object-contain" src="https://lh3.googleusercontent.com/aida/AEtjO1V--ZejcrlqVa9iTJ3e7cCz0zoSYTE9Ze1ocj5AL3PAcmv49ooijJ9jdMozAGgkJanJbvk9Hi6EOTvDl7l4vm8CW6lhI0KfDWdGqhECa0y3oUenCGXPxE5d5gZ1mtMaGnIAYPShp-5vDqAZfGefVKqBocr2bNtQ5oZNX0oSAs7e7HOGQMsn4hiqc2xHn08gbTXiAdMMW5WE5txY_XiyiZI_arpSAPG8syRVGF8eP0P3rn6KA9ubbYUUatA" />
-          <span className="font-headline-sm text-headline-sm text-on-surface tracking-tight">Aura Tasks</span>
+          <img alt="Tasktion Logo" className="h-8 w-8 object-contain" src="/logo.svg" />
+          <span className="font-headline-sm text-headline-sm text-on-surface tracking-tight">Tasktion</span>
         </div>
         
         <div className="flex-1 max-w-2xl mx-auto">
