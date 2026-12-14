@@ -12,20 +12,13 @@ AIProvider = Literal["groq", "openrouter", "ollama"]
 AIStyle = Literal["micro", "balanced", "technical"]
 ThemeMode = Literal["dark", "light"]
 
-_BASE_REQUIRED_XP = 150
-_LEVEL_GROWTH_FACTOR = 1.5
-
 
 def _derive_level_fields(total_xp: int) -> tuple[int, int, int]:
-    """Deriva `(level, xp_no_nivel, required_xp)` de forma determinística a partir de `total_xp`."""
-    level = 1
-    remaining_xp = max(0, int(total_xp))
-    required_xp = _BASE_REQUIRED_XP
-    while remaining_xp >= required_xp:
-        remaining_xp -= required_xp
-        level += 1
-        required_xp = int(required_xp * _LEVEL_GROWTH_FACTOR)
-    return level, remaining_xp, required_xp
+    """Deriva `(level, xp_no_nivel, required_xp)` via `compute_level_state`."""
+    from app.services.gamification_service import compute_level_state
+
+    state = compute_level_state(max(0, int(total_xp)))
+    return state.level, state.xp, state.required_xp
 
 
 class UserResponse(BaseModel):

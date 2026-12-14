@@ -9,9 +9,19 @@ from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.security import get_current_user, mask_api_key
 from app.models.user import User, UserSettings
+from app.schemas.gamification import UserStatsResponse
 from app.schemas.user import UserSettingsResponse, UserSettingsUpdate
+from app.services.gamification_service import build_user_stats
 
 router = APIRouter(prefix="/api/user", tags=["user"])
+
+
+@router.get("/stats", response_model=UserStatsResponse)
+async def get_user_stats(
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> UserStatsResponse:
+    return await build_user_stats(db, current_user)
 
 
 @router.get("/settings", response_model=UserSettingsResponse)

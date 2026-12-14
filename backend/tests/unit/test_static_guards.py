@@ -60,3 +60,27 @@ def test_no_deprecated_fastapi_or_pydantic_v1_constructs() -> None:
     assert not offenders, f"APIs depreciadas encontradas: {offenders}"
 
 
+def test_each_route_and_service_function_has_at_most_one_commit() -> None:
+    """Fase 3 DoD: cada função de rota ou serviço realiza no máximo um único `db.commit()`."""
+    offenders = []
+    target_dirs = [BACKEND_DIR / "app" / "routers", BACKEND_DIR / "app" / "services"]
+    for folder in target_dirs:
+        for path in folder.rglob("*.py"):
+            tree = ast.parse(path.read_text(encoding="utf-8"))
+            for node in ast.walk(tree):
+                if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                    commits = [
+                        sub
+                        for sub in ast.walk(node)
+                        if isinstance(sub, ast.Call)
+                        and isinstance(sub.func, ast.Attribute)
+                        and sub.func.attr == "commit"
+                    ]
+                    if len(commits) > 1:
+                        offenders.append(
+                            f"{path.relative_to(BACKEND_DIR)}::{node.name} ({len(commits)} commits)"
+                        )
+    assert not offenders, f"Funções com múltiplos commits não atômicos: {offenders}"
+
+
+
