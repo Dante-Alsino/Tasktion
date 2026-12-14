@@ -36,3 +36,27 @@ def test_cors_wildcard_is_not_hardcoded() -> None:
     assert 'allow_origins=["*"]' not in main_source
     assert "settings.CORS_ORIGINS" in main_source
 
+
+def test_no_legacy_single_user_query_remains() -> None:
+    """Fase 2 DoD: nenhuma ocorrência de `select(User).limit(1)` resta no backend."""
+    offenders = []
+    for path in (BACKEND_DIR / "app").rglob("*.py"):
+        content = path.read_text(encoding="utf-8")
+        if "select(User).limit(1)" in content:
+            offenders.append(str(path.relative_to(BACKEND_DIR)))
+    assert not offenders, f"Consulta legada single-user encontrada em: {offenders}"
+
+
+def test_no_deprecated_fastapi_or_pydantic_v1_constructs() -> None:
+    """Fase 2 DoD: zero `@app.on_event` ou `class Config:` nos módulos da aplicação."""
+    offenders = []
+    for path in (BACKEND_DIR / "app").rglob("*.py"):
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.ClassDef) and node.name == "Config":
+                offenders.append(f"{path.relative_to(BACKEND_DIR)}:{node.lineno} (class Config)")
+            if isinstance(node, ast.Attribute) and node.attr == "on_event":
+                offenders.append(f"{path.relative_to(BACKEND_DIR)}:{node.lineno} (on_event)")
+    assert not offenders, f"APIs depreciadas encontradas: {offenders}"
+
+
