@@ -15,6 +15,7 @@ export default function KanbanColumn({
   onEditTask,
   onDeleteTask,
   onRestructureTask,
+  onStartFocus,
 }) {
   const { setNodeRef, isOver } = useDroppable({
     id: `column:${status}`,
@@ -79,6 +80,7 @@ export default function KanbanColumn({
               onEditTask={onEditTask}
               onDeleteTask={onDeleteTask}
               onRestructureTask={onRestructureTask}
+              onStartFocus={onStartFocus}
             />
           ))}
         </div>

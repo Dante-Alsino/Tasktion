@@ -40,6 +40,7 @@ export default function TaskCard({
   onEditTask,
   onDeleteTask,
   onRestructureTask,
+  onStartFocus,
 }) {
   const [isExpanded, setIsExpanded] = useState(defaultExpanded);
   const [showAddStep, setShowAddStep] = useState(false);
@@ -194,6 +195,18 @@ export default function TaskCard({
                 {isExpanded ? 'expand_less' : 'expand_more'}
               </span>
             </button>
+
+            {onStartFocus && completedCount < totalCount && (
+              <button
+                type="button"
+                aria-label={`Focar na tarefa ${displayCode}`}
+                title="Abrir no Modo Foco (+15% XP)"
+                onClick={() => onStartFocus(task)}
+                className="p-1 rounded-lg text-primary hover:bg-primary-container/30 transition-colors"
+              >
+                <span className="material-symbols-outlined text-[18px]">play_circle</span>
+              </button>
+            )}
 
             {onEditTask && (
               <button

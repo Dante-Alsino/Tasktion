@@ -1,35 +1,38 @@
-import { useState } from 'react';
-import { Route, Routes } from 'react-router-dom';
+import { useCallback, useEffect, useState } from 'react';
+import { Route, Routes, useNavigate } from 'react-router-dom';
 import AIFeedbackCard from './components/ai/AIFeedbackCard';
 import ManualTaskModal from './components/kanban/ManualTaskModal';
 import GamificationBar from './components/layout/GamificationBar';
 import Header from './components/layout/Header';
 import Sidebar from './components/layout/Sidebar';
+import LevelUpCelebration from './components/ui/LevelUpCelebration';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { ThemeProvider } from './contexts/ThemeContext';
 import { ToastProvider } from './contexts/ToastContext';
 import useTasks from './hooks/useTasks';
+import api from './services/api';
+import AnalyticsView from './views/AnalyticsView';
 import AuthView from './views/AuthView';
+import FocusView from './views/FocusView';
 import KanbanView from './views/KanbanView';
-
-function ComingSoon({ title, icon, description }) {
-  return (
-    <div className="flex flex-col items-center justify-center py-24 text-center h-full">
-      <div className="w-20 h-20 rounded-3xl bg-surface-container flex items-center justify-center text-primary mb-space-lg shadow-sm">
-        <span className="material-symbols-outlined text-[42px]">{icon}</span>
-      </div>
-      <h2 className="font-display-sm text-display-sm text-on-surface mb-space-md">{title}</h2>
-      <p className="font-body-lg text-body-lg text-outline max-w-md">{description}</p>
-      <div className="mt-space-lg px-space-md py-space-xs rounded-full bg-surface-container-highest text-on-surface-variant font-label-md text-label-md">
-        Em Desenvolvimento
-      </div>
-    </div>
-  );
-}
+import SettingsView from './views/SettingsView';
 
 function AuthenticatedWorkspace() {
   const { user, logout } = useAuth();
+  const navigate = useNavigate();
+
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [pomodoroMinutes, setPomodoroMinutes] = useState(25);
+  const [levelUpState, setLevelUpState] = useState(null);
+
+  const handleLevelUp = useCallback((payload) => {
+    if (!payload) {
+      return;
+    }
+    const newLevel = typeof payload === 'number' ? payload : payload.newLevel;
+    const badges = typeof payload === 'object' && Array.isArray(payload.badges) ? payload.badges : [];
+    setLevelUpState({ newLevel, badges });
+  }, []);
 
   const {
     tasks,
@@ -56,14 +59,39 @@ function AuthenticatedWorkspace() {
     reorderTasks,
     restructureTask,
     deleteTask,
+    applyFocusCompletion,
     manualModalState,
     openManualModal,
     closeManualModal,
-  } = useTasks({ initialUser: user });
+  } = useTasks({ initialUser: user, onLevelUp: handleLevelUp });
+
+  useEffect(() => {
+    let active = true;
+    api
+      .get('/user/settings')
+      .then((settings) => {
+        if (active && settings?.pomodoro_minutes) {
+          setPomodoroMinutes(settings.pomodoro_minutes);
+        }
+      })
+      .catch(() => {
+        // Mantém 25 minutos padrão caso settings não esteja disponível
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const handleLogout = () => {
     setIsMobileMenuOpen(false);
     logout();
+  };
+
+  const handleStartFocus = (task) => {
+    const firstPending = (task?.subtasks || []).find((s) => !s.completed);
+    navigate('/foco', {
+      state: firstPending ? { subtaskId: firstPending.id } : null,
+    });
   };
 
   const activeTasksCount = tasks.filter((t) => t.status !== 'Concluído').length;
@@ -91,7 +119,10 @@ function AuthenticatedWorkspace() {
           userStats={userStats}
           user={user}
           activeTasksCount={activeTasksCount}
-          onAddTask={(text) => createTaskWithAI(text)}
+          onAddTask={(text) => {
+            navigate('/');
+            createTaskWithAI(text);
+          }}
           onOpenManualModal={openManualModal}
           onOpenMenu={() => setIsMobileMenuOpen(true)}
           onLogout={handleLogout}
@@ -150,6 +181,7 @@ function AuthenticatedWorkspace() {
                       }
                       onDeleteTask={deleteTask}
                       onRestructureTask={restructureTask}
+                      onStartFocus={handleStartFocus}
                       onOpenNewManualTask={() => openManualModal({ mode: 'create' })}
                     />
                   }
@@ -158,32 +190,25 @@ function AuthenticatedWorkspace() {
                 <Route
                   path="/foco"
                   element={
-                    <ComingSoon
-                      title="Modo Foco IA"
-                      icon="psychology"
-                      description="Em breve a IA vai destacar o passo mais estratégico do seu dia com timer Pomodoro integrado e bônus de XP."
+                    <FocusView
+                      tasks={tasks}
+                      pomodoroMinutes={pomodoroMinutes}
+                      onFocusCompleted={applyFocusCompletion}
                     />
                   }
                 />
 
-                <Route
-                  path="/progresso"
-                  element={
-                    <ComingSoon
-                      title="Progresso & XP"
-                      icon="insights"
-                      description="Gráficos de produtividade, histórico diário de XP, ofensivas e galeria completa de conquistas."
-                    />
-                  }
-                />
+                <Route path="/progresso" element={<AnalyticsView />} />
 
                 <Route
                   path="/configuracoes"
                   element={
-                    <ComingSoon
-                      title="Configurações do Workspace"
-                      icon="settings"
-                      description="Configure seu provedor de IA (Groq, OpenAI, Gemini, OpenRouter ou Ollama), estilo de desmembramento e metas diárias."
+                    <SettingsView
+                      onSettingsSaved={(saved) => {
+                        if (saved?.pomodoro_minutes) {
+                          setPomodoroMinutes(saved.pomodoro_minutes);
+                        }
+                      }}
                     />
                   }
                 />
@@ -201,6 +226,13 @@ function AuthenticatedWorkspace() {
         onClose={closeManualModal}
         onSaveCreate={createManualTask}
         onSaveEdit={updateTask}
+      />
+
+      <LevelUpCelebration
+        isOpen={Boolean(levelUpState)}
+        newLevel={levelUpState?.newLevel || userStats.level}
+        badges={levelUpState?.badges || []}
+        onClose={() => setLevelUpState(null)}
       />
     </div>
   );

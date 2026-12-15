@@ -354,7 +354,10 @@ export default function useTasks({ initialUser = null, onLevelUp = null } = {}) 
         if (result.leveled_up) {
           toast.success(`Level Up! Você alcançou o Nível ${result.new_level}!`);
           if (onLevelUp) {
-            onLevelUp(result.new_level);
+            onLevelUp({
+              newLevel: result.new_level,
+              badges: result.newly_unlocked_badges || [],
+            });
           }
         }
       } catch (err) {
@@ -606,6 +609,44 @@ export default function useTasks({ initialUser = null, onLevelUp = null } = {}) 
     [tasks, toast]
   );
 
+  const applyFocusCompletion = useCallback(
+    (taskId, subtaskId, result) => {
+      if (!result) {
+        return;
+      }
+      setTasks((prev) =>
+        prev.map((task) => {
+          if (task.id !== taskId) {
+            return task;
+          }
+          const nextSubs = (task.subtasks || []).map((sub) =>
+            sub.id === subtaskId ? result.subtask : sub
+          );
+          return {
+            ...task,
+            status: result.parent_task_status,
+            earned_xp: nextSubs
+              .filter((s) => s.completed)
+              .reduce((acc, s) => acc + (s.xp_reward || 0), 0),
+            subtasks: nextSubs,
+          };
+        })
+      );
+
+      if (result.user_stats) {
+        setUserStats(adaptUserStats(result.user_stats));
+      }
+
+      if (result.leveled_up && onLevelUp) {
+        onLevelUp({
+          newLevel: result.new_level,
+          badges: result.newly_unlocked_badges || [],
+        });
+      }
+    },
+    [onLevelUp]
+  );
+
   const availableTags = useMemo(() => {
     const tagSet = new Map();
     for (const task of tasks) {
@@ -704,6 +745,7 @@ export default function useTasks({ initialUser = null, onLevelUp = null } = {}) 
     reorderTasks,
     restructureTask,
     deleteTask,
+    applyFocusCompletion,
     manualModalState,
     openManualModal,
     closeManualModal,

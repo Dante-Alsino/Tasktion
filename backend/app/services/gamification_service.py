@@ -3,7 +3,7 @@
 import uuid
 from collections.abc import Sequence, Set as AbstractSet
 from dataclasses import dataclass
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
 from sqlalchemy import func, select
@@ -11,12 +11,19 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.gamification import DailyActivityLog, UserBadge
 from app.models.task import Subtask, Task
-from app.models.user import User
-from app.schemas.gamification import UnlockedBadgeResponse, UserStatsResponse
+from app.models.user import User, UserSettings
+from app.schemas.gamification import (
+    BadgeCatalogItemResponse,
+    DailyActivityPoint,
+    UnlockedBadgeResponse,
+    UserAnalyticsResponse,
+    UserStatsResponse,
+)
 from app.schemas.task import QUICK_WIN_MAX_MINUTES, TaskStatus
 
 BASE_REQUIRED_XP = 150
 LEVEL_GROWTH_FACTOR = 1.5
+FOCUS_XP_BONUS_RATE = 0.15
 
 
 @dataclass(frozen=True, slots=True)
@@ -122,6 +129,13 @@ def current_activity_date() -> date:
 def apply_xp_delta(current_total_xp: int, delta: int) -> int:
     """Aplica ganho ou estorno de XP garantindo que `total_xp` nunca fique negativo."""
     return max(0, current_total_xp + delta)
+
+
+def compute_focus_bonus_xp(base_xp: int) -> tuple[int, int]:
+    """Calcula `(bonus_xp, total_xp_awarded)` aplicando `+15% XP` arredondado no Modo Foco."""
+    safe_base = max(0, int(base_xp))
+    bonus = round(safe_base * FOCUS_XP_BONUS_RATE)
+    return bonus, safe_base + bonus
 
 
 def compute_level_state(total_xp: int) -> LevelState:
@@ -438,4 +452,98 @@ async def build_user_stats(
         today_tasks=today_tasks,
         total_tasks_to_do_today=active_tasks + today_tasks,
         focus_sessions_today=focus_sessions_today,
+    )
+
+
+async def build_user_analytics(
+    db: AsyncSession,
+    user: User,
+    *,
+    days: int = 30,
+    activity_date: date | None = None,
+) -> UserAnalyticsResponse:
+    """Constrói o painel analítico (séries densas de 7/30 dias, metas e catálogo de badges)."""
+    today = activity_date or current_activity_date()
+    start_day = today - timedelta(days=days - 1)
+
+    user_stats = await build_user_stats(db, user, activity_date=today)
+    user_settings = await db.get(UserSettings, user.id)
+    daily_xp_goal = user_settings.daily_xp_goal if user_settings is not None else 100
+    daily_tasks_goal = user_settings.daily_tasks_goal if user_settings is not None else 3
+
+    period_logs = list(
+        (
+            await db.scalars(
+                select(DailyActivityLog)
+                .where(
+                    DailyActivityLog.user_id == user.id,
+                    DailyActivityLog.activity_date >= start_day,
+                    DailyActivityLog.activity_date <= today,
+                )
+                .order_by(DailyActivityLog.activity_date.asc())
+            )
+        ).all()
+    )
+    logs_by_date = {log.activity_date: log for log in period_logs}
+
+    dense_series: list[DailyActivityPoint] = []
+    for offset in range(days):
+        day = start_day + timedelta(days=offset)
+        log = logs_by_date.get(day)
+        dense_series.append(
+            DailyActivityPoint(
+                activity_date=day,
+                xp_earned=max(0, log.xp_earned) if log is not None else 0,
+                subtasks_completed=max(0, log.subtasks_completed) if log is not None else 0,
+                tasks_completed=max(0, log.tasks_completed) if log is not None else 0,
+                focus_sessions=max(0, log.focus_sessions) if log is not None else 0,
+            )
+        )
+
+    totals_row = (
+        await db.execute(
+            select(
+                func.coalesce(func.sum(DailyActivityLog.focus_sessions), 0),
+                func.coalesce(func.sum(DailyActivityLog.subtasks_completed), 0),
+                func.coalesce(func.sum(DailyActivityLog.tasks_completed), 0),
+            ).where(DailyActivityLog.user_id == user.id)
+        )
+    ).one()
+
+    unlocked_rows = list(
+        (
+            await db.scalars(
+                select(UserBadge).where(UserBadge.user_id == user.id)
+            )
+        ).all()
+    )
+    unlocked_by_code = {row.badge_code: row.unlocked_at for row in unlocked_rows}
+
+    badges = [
+        BadgeCatalogItemResponse(
+            code=spec.code,
+            title=spec.title,
+            description=spec.description,
+            icon=spec.icon,
+            unlocked=spec.code in unlocked_by_code,
+            unlocked_at=unlocked_by_code.get(spec.code),
+        )
+        for spec in BADGE_CATALOG
+    ]
+
+    daily_xp_pct = min(100, round((user_stats.today_xp / max(1, daily_xp_goal)) * 100))
+    daily_tasks_pct = min(100, round((user_stats.today_tasks / max(1, daily_tasks_goal)) * 100))
+
+    return UserAnalyticsResponse(
+        user_stats=user_stats,
+        daily_xp_goal=daily_xp_goal,
+        daily_tasks_goal=daily_tasks_goal,
+        daily_xp_progress_percent=daily_xp_pct,
+        daily_tasks_progress_percent=daily_tasks_pct,
+        total_focus_sessions=max(0, int(totals_row[0] or 0)),
+        total_subtasks_completed=max(0, int(totals_row[1] or 0)),
+        total_tasks_completed=max(0, int(totals_row[2] or 0)),
+        last_7_days=dense_series[-7:],
+        last_30_days=dense_series,
+        badges=badges,
     )

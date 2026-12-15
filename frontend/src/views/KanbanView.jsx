@@ -35,6 +35,7 @@ export default function KanbanView({
   onEditTask,
   onDeleteTask,
   onRestructureTask,
+  onStartFocus,
   onOpenNewManualTask,
 }) {
   const sensors = useSensors(
@@ -186,6 +187,7 @@ export default function KanbanView({
                 onEditTask={onEditTask}
                 onDeleteTask={onDeleteTask}
                 onRestructureTask={onRestructureTask}
+                onStartFocus={onStartFocus}
               />
             ))}
           </div>
