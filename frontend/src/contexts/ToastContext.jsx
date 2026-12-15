@@ -48,7 +48,6 @@ export function ToastProvider({ children }) {
 
   const value = useMemo(
     () => ({
-      toasts,
       addToast,
       dismissToast,
       success: (message, opts = {}) => addToast({ ...opts, message, variant: 'success' }),
@@ -56,7 +55,7 @@ export function ToastProvider({ children }) {
       warning: (message, opts = {}) => addToast({ ...opts, message, variant: 'warning' }),
       info: (message, opts = {}) => addToast({ ...opts, message, variant: 'info' }),
     }),
-    [toasts, addToast, dismissToast]
+    [addToast, dismissToast]
   );
 
   return (

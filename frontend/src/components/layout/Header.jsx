@@ -14,6 +14,7 @@ export default function Header({
   user,
   activeTasksCount = 0,
   onAddTask,
+  onOpenManualModal,
   onOpenMenu,
   onLogout,
 }) {
@@ -120,6 +121,24 @@ export default function Header({
               onKeyDown={handleKeyDown}
             />
             <div className="flex items-center gap-space-xs shrink-0 ml-space-xs">
+              {onOpenManualModal && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onOpenManualModal({
+                      mode: 'create',
+                      initialData: inputValue.trim() ? { title: inputValue.trim() } : null,
+                    });
+                    setInputValue('');
+                  }}
+                  title="Criar tarefa manualmente"
+                  aria-label="Criar tarefa manualmente"
+                  className="flex items-center gap-1 px-space-sm py-space-xs rounded-lg bg-surface-container-high hover:bg-surface-variant text-on-surface-variant hover:text-on-surface font-label-md text-label-sm transition-colors"
+                >
+                  <span className="material-symbols-outlined text-[16px]">edit_note</span>
+                  <span className="hidden lg:inline">Manual</span>
+                </button>
+              )}
               <button
                 className="flex items-center gap-space-xs px-space-sm sm:px-space-md py-space-xs rounded-lg bg-primary-container text-on-primary-container hover:bg-primary hover:text-on-primary font-label-md text-label-md transition-all shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
                 type="button"
