@@ -39,7 +39,7 @@ class Settings(BaseSettings):
     ]
 
     # --- IA (usado a partir da Fase 4) ---
-    IA_PROVIDER: Literal["groq", "openrouter", "ollama"] = "groq"
+    IA_PROVIDER: Literal["groq", "openai", "gemini", "openrouter", "ollama"] = "groq"
     IA_MODEL: str = "openai/gpt-oss-20b"
     IA_API_KEY: SecretStr | None = None
     OLLAMA_BASE_URL: str = "http://host.docker.internal:11434/v1"

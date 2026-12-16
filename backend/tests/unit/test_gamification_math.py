@@ -1,4 +1,7 @@
-"""Testes unitários da matemática determinística de XP e níveis."""
+"""Testes unitários da matemática determinística de XP, níveis, streak, status pai e badges."""
+
+from datetime import date, timedelta
+from types import SimpleNamespace
 
 import pytest
 
@@ -6,6 +9,9 @@ from app.services.gamification_service import (
     BASE_REQUIRED_XP,
     apply_xp_delta,
     compute_level_state,
+    compute_parent_task_status,
+    compute_streak_transition,
+    evaluate_eligible_badge_codes,
 )
 
 pytestmark = pytest.mark.unit
@@ -73,3 +79,102 @@ def test_progress_percent_bounds() -> None:
     assert compute_level_state(75).progress_percent == 50
     assert compute_level_state(149).progress_percent == 99
     assert compute_level_state(150).progress_percent == 0
+
+
+def test_streak_consecutive_days_same_day_and_reset_preserving_record() -> None:
+    d0 = date(2026, 12, 10)
+    # Dia 1
+    s1 = compute_streak_transition(
+        current_streak=0, current_record=0, last_activity_date=None, activity_date=d0
+    )
+    assert (s1.streak, s1.record_streak, s1.last_activity_date) == (1, 1, d0)
+
+    # Outra atividade no mesmo dia mantém streak == 1
+    s1_same = compute_streak_transition(
+        current_streak=s1.streak,
+        current_record=s1.record_streak,
+        last_activity_date=s1.last_activity_date,
+        activity_date=d0,
+    )
+    assert (s1_same.streak, s1_same.record_streak) == (1, 1)
+
+    # Dias consecutivos D+1 e D+2 -> streak == 3, record == 3
+    s2 = compute_streak_transition(
+        current_streak=s1_same.streak,
+        current_record=s1_same.record_streak,
+        last_activity_date=s1_same.last_activity_date,
+        activity_date=d0 + timedelta(days=1),
+    )
+    assert (s2.streak, s2.record_streak) == (2, 2)
+
+    s3 = compute_streak_transition(
+        current_streak=s2.streak,
+        current_record=s2.record_streak,
+        last_activity_date=s2.last_activity_date,
+        activity_date=d0 + timedelta(days=2),
+    )
+    assert (s3.streak, s3.record_streak) == (3, 3)
+
+    # Hiato de 2 dias sem atividade (salto de D+2 para D+5): streak volta para 1, record fica 3
+    after_gap = compute_streak_transition(
+        current_streak=s3.streak,
+        current_record=s3.record_streak,
+        last_activity_date=s3.last_activity_date,
+        activity_date=d0 + timedelta(days=5),
+    )
+    assert after_gap.streak == 1
+    assert after_gap.record_streak == 3
+
+
+def test_streak_rejects_negative_inputs() -> None:
+    with pytest.raises(ValueError, match="negativos"):
+        compute_streak_transition(
+            current_streak=-1,
+            current_record=0,
+            last_activity_date=None,
+            activity_date=date(2026, 12, 10),
+        )
+
+
+def test_compute_parent_task_status_handles_empty_partial_and_full() -> None:
+    sub = lambda done: SimpleNamespace(completed=done)  # noqa: E731
+
+    assert compute_parent_task_status([]) == "A Fazer"
+    assert compute_parent_task_status([sub(False), sub(False)]) == "A Fazer"
+    assert compute_parent_task_status([sub(True), sub(False), sub(False)]) == "Em Andamento"
+    assert compute_parent_task_status([sub(True), sub(True), sub(True)]) == "Concluído"
+
+
+def test_evaluate_eligible_badge_codes_is_idempotent() -> None:
+    first = evaluate_eligible_badge_codes(
+        total_xp=520,
+        streak=7,
+        completed_subtask=True,
+        quick_win_completed=True,
+        task_completed=True,
+        completed_task_difficulty="Demorado",
+        focus_completed=True,
+    )
+    assert first == [
+        "first_step",
+        "first_task_completed",
+        "hard_task_master",
+        "quick_win_starter",
+        "streak_3",
+        "streak_7",
+        "xp_500",
+        "focus_initiate",
+    ]
+
+    # Chamada subsequente com os mesmos códigos já desbloqueados não retorna duplicatas
+    repeated = evaluate_eligible_badge_codes(
+        total_xp=550,
+        streak=8,
+        completed_subtask=True,
+        quick_win_completed=True,
+        task_completed=True,
+        completed_task_difficulty="Demorado",
+        focus_completed=True,
+        already_unlocked=set(first),
+    )
+    assert repeated == []

@@ -1,3 +1,5 @@
+@import './theme.css';
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -20,7 +22,7 @@
 
 * {
   scrollbar-width: thin;
-  scrollbar-color: #4a4455 transparent;
+  scrollbar-color: rgb(var(--color-outline-variant)) transparent;
 }
 
 ::-webkit-scrollbar {
@@ -33,10 +35,10 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  background-color: #4a4455;
+  background-color: rgb(var(--color-outline-variant));
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background-color: #958da1;
+  background-color: rgb(var(--color-outline));
 }
