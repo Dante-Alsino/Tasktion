@@ -18,7 +18,19 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     globals: false,
+    pool: 'threads',
+    maxWorkers: 2,
+    testTimeout: 15000,
     setupFiles: './src/__tests__/setupTests.js',
     css: true,
+    coverage: {
+      provider: 'v8',
+      reporter: ['text', 'html'],
+      include: ['src/**/*.{js,jsx}'],
+      exclude: ['src/__tests__/**', 'src/main.jsx'],
+      thresholds: {
+        lines: 80,
+      },
+    },
   },
 })

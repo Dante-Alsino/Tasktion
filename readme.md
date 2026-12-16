@@ -1,258 +1,359 @@
-# 🚀 Tasktion (Aura Tasks)
+# Tasktion
 
-**Visão Geral:** Uma aplicação web voltada à produtividade que combate a paralisia por análise. O sistema utiliza Inteligência Artificial para ler tarefas complexas, desmembrá-las em passos menores e acionáveis, categorizar a dificuldade e aplicar conceitos de gamificação (XP e níveis). O foco da arquitetura é a autonomia do usuário, a resiliência do sistema e uma interface limpa em formato Kanban que não sobrecarrega visualmente.
+**Tasktion** é uma aplicação web de produtividade orientada à execução que combate a paralisia por análise. Ela combina **Inteligência Artificial multi-provedor**, um **Quadro Kanban hierárquico** com subtarefas em checklist, **Modo Foco (Pomodoro)** e **gamificação determinística** (XP, níveis, ofensiva, gráficos e conquistas) em uma arquitetura multi-usuário com isolamento completo de dados.
 
 ---
 
-## 🛠️ Stack Tecnológica
+## Principais Funcionalidades
 
-- **Backend:** Python 3.11 + FastAPI + SQLAlchemy (Assíncrono com `asyncpg`) + Pydantic v2
+- **Multi-usuário & Autenticação JWT:** Cadastro e login com e-mail/senha protegidos por **Argon2id** e tokens **JWT (PyJWT)**, com isolamento rigoroso de tarefas, estatísticas e configurações por `user_id`.
+- **Motor de IA Multi-provedor (5 Provedores + BYOK):** Suporte nativo via protocolo HTTP compatível com OpenAI (`httpx` assíncrono) para **Groq**, **OpenAI (GPT)**, **Google Gemini**, **OpenRouter** e **Ollama (local)**. Cada usuário pode usar a configuração global do servidor ou salvar sua própria chave (`custom_api_key`, retornada sempre mascarada pela API) na aba *Configurações*, com botão de **Testar Conexão** ao vivo.
+- **Desmembramento Inteligente, Clarificação e Quick Wins:**
+  - Objetivos vagos acionam o loop de **Refinamento de Contexto IA** (perguntas de clarificação antes de gerar o plano).
+  - Tarefas geradas recebem título conciso (`suggested_title`), dificuldade (`Fácil`, `Médio`, `Demorado`), subtarefas com estimativa de tempo e um **Quick Win** (*Primeiro Passo de 2 min*).
+  - **Reestruturação Segura:** Permite explicar o que ajustar na tarefa preservando subtarefas já concluídas (`preserve_completed=True`).
+  - **Resiliência (`503 AI_UNAVAILABLE`):** Caso o provedor de IA esteja indisponível ou exceda o timeout, o frontend abre automaticamente o modal de criação manual pré-preenchido com o texto digitado.
+- **Quadro Kanban Hierárquico & CRUD Completo:**
+  - Colunas `A Fazer`, `Em Andamento` e `Concluído` com **Drag-and-Drop** (`@dnd-kit`) e persistência de ordem (`position`) tanto para cards quanto para subtarefas.
+  - Cards com **Accordion** (expandir/recolher mantendo resumo de progresso visível), prazos (`due_date`) com alerta de atraso, tags, códigos sequenciais (`TSK-001`), edição/exclusão inline de subtarefas, **Filtros combinados** (busca, dificuldade, tag e atrasadas), **Optimistic UI** com rollback automático e **Toast com Desfazer** na exclusão de tarefas.
+- **Modo Foco de IA (Pomodoro):** Recomendação automática da próxima subtarefa ideal (*Quick Wins* e tarefas em andamento/atrasadas priorizadas), timer Pomodoro (`25 min` foco / `5 min` pausa) e conclusão focada com **bônus de `+15% XP`**.
+- **Progresso, Analytics & Gamificação Determinística:**
+  - Níveis e XP necessários derivados de forma 100% determinística de `total_xp` (simetria exata ao marcar/desmarcar subtarefas, sem exploits e sem XP negativo).
+  - Ofensiva diária (`streak` e `record_streak`), gráficos de XP dos últimos 7 dias, heatmap de 30 dias, barra de meta diária, celebração de **Level Up** e catálogo de **8 conquistas (badges)** idempotentes.
+- **Interface Responsiva Light/Dark:** Tema claro e escuro baseado em tokens CSS RGB sem *flash* no carregamento e navegação *Mobile-First* com *Drawer* lateral.
+
+---
+
+## Stack Tecnológica
+
+- **Backend:** Python 3.12, FastAPI, SQLAlchemy 2.0 (Assíncrono com `asyncpg`), Alembic, Pydantic v2 (`pydantic-settings`), `pwdlib[argon2]`, `PyJWT`, `httpx`
 - **Banco de Dados:** PostgreSQL 15
-- **Integração de IA:** Groq SDK (`AsyncGroq` com saída estruturada em JSON)
-- **Frontend:** React 19 + Vite 8 + Tailwind CSS 3
-- **Infraestrutura:** Docker e Docker Compose
+- **Frontend:** React 19, Vite 8, Tailwind CSS 3, React Router 7, `@dnd-kit`
+- **Testes & Qualidade:** Pytest (`pytest-asyncio`, `pytest-cov`, `httpx`), Vitest (`@testing-library/react`, `@testing-library/user-event`, `@vitest/coverage-v8`, `jsdom`), `oxlint`
+- **Infraestrutura:** Docker (imagens não-root `python:3.12-slim` e `node:22-alpine`) e Docker Compose v2 com `healthcheck`
 
 ---
 
-## ⚙️ Como Colocar o Projeto para Rodar
-
-Você pode executar o projeto de duas maneiras: **via Docker Compose** (recomendado, sobe banco, backend e frontend juntos) ou **manualmente na máquina local**.
+## Como Executar o Projeto
 
 ### 1. Pré-requisitos
 
-- **Opção A (Com Docker — Recomendado):**
-  - [Docker](https://docs.docker.com/get-docker/) e **Docker Compose** instalados e em execução.
-- **Opção B (Execução Local Manual):**
-  - [Python 3.11+](https://www.python.org/downloads/)
-  - [Node.js 20+](https://nodejs.org/) e `npm`
-  - [PostgreSQL 15+](https://www.postgresql.org/download/) rodando localmente
-- **Chave de API da IA:**
-  - Crie uma conta gratuita e gere uma chave de API no painel da **Groq**: [https://console.groq.com/keys](https://console.groq.com/keys)
-
----
+- **Com Docker (Recomendado):** [Docker](https://docs.docker.com/get-docker/) e Docker Compose v2 instalados e em execução.
+- **Execução Local (Sem Docker):** Python 3.12+, Node.js 22+ (`npm`) e PostgreSQL 15+ rodando localmente.
+- **IA (Opcional para uso manual, necessário para desmembramento por IA):** Uma chave de API em **Groq** (gratuita), **OpenAI**, **Google Gemini**, **OpenRouter** ou uma instância local do **Ollama**.
 
 ### 2. Configurar Variáveis de Ambiente
 
-Na raiz do projeto, crie um arquivo `.env` a partir do modelo `.env.example`:
+Crie o arquivo `.env` na raiz do projeto a partir de [`.env.example`](.env.example):
 
-**No Windows (PowerShell):**
+**Windows (PowerShell):**
 ```powershell
 Copy-Item .env.example .env
 ```
 
-**No Linux / macOS (Bash):**
+**Linux / macOS (Bash):**
 ```bash
 cp .env.example .env
 ```
 
-Abra o arquivo `.env` gerado e preencha a sua chave `IA_API_KEY`:
+Edite o `.env` conforme seu ambiente:
 
 ```env
-# Configurações do Banco de Dados
+ENVIRONMENT=development
+
+# Banco de dados PostgreSQL
 POSTGRES_USER=postgres
 POSTGRES_PASSWORD=postgres
 POSTGRES_DB=tasktion
+SQL_ECHO=false
 
-# Chave de API para IA (Groq)
-IA_API_KEY=gsk_sua_chave_real_da_groq_aqui
+# Segredo JWT (em produção, gere um segredo forte com secrets.token_urlsafe(48))
+JWT_SECRET_KEY=dev-only-insecure-secret-change-me-before-production
+
+# Origens permitidas no CORS (separadas por vírgula)
+CORS_ORIGINS=http://localhost:5173,http://127.0.0.1:5173
+
+# Provedor padrão de IA: groq | openai | gemini | openrouter | ollama
+IA_PROVIDER=groq
+IA_MODEL=openai/gpt-oss-20b
+IA_API_KEY=sua_chave_de_api_aqui
+OLLAMA_BASE_URL=http://host.docker.internal:11434/v1
+
+# Frontend
+VITE_API_URL=http://localhost:8000/api
 ```
+
+> **Segurança em Produção:** Quando `ENVIRONMENT=production`, a aplicação bloqueia a inicialização caso `JWT_SECRET_KEY` continue com o valor padrão de desenvolvimento ou caso `CORS_ORIGINS` contenha `"*"`. Gere um segredo seguro com:
+> ```bash
+> python -c "import secrets; print(secrets.token_urlsafe(48))"
+> ```
 
 ---
 
 ### 3. Opção A — Rodando com Docker Compose (Recomendado)
 
-Com o Docker aberto e o arquivo `.env` configurado na raiz do projeto, execute:
-
 ```bash
-# Construir as imagens e subir todos os serviços (Banco, Backend e Frontend)
-docker compose up --build
-```
-
-Se preferir rodar em segundo plano (*detached mode*):
-
-```bash
+# Construir as imagens e subir db, backend e frontend
 docker compose up -d --build
 ```
 
-#### 🌐 Acessando a Aplicação
+O `entrypoint.sh` do backend aguarda o PostgreSQL ficar saudável (`healthcheck`), executa automaticamente `alembic upgrade head` e inicia o Uvicorn. O frontend só inicia após o `/health` do backend responder `200 OK`.
 
-Assim que os containers iniciarem, os serviços estarão disponíveis nos seguintes endereços:
+#### Endereços Disponíveis
 
-| Serviço | URL / Porta | Descrição |
+| Serviço | URL | Descrição |
 | :--- | :--- | :--- |
-| **Frontend (Web)** | [http://localhost:5173](http://localhost:5173) | Interface principal do quadro Kanban |
-| **Backend (API)** | [http://localhost:8000](http://localhost:8000) | Healthcheck da API FastAPI |
-| **Swagger UI (Docs)** | [http://localhost:8000/docs](http://localhost:8000/docs) | Documentação interativa para testar endpoints |
-| **PostgreSQL** | `localhost:5432` | Banco de dados relacional |
+| **Frontend (Web)** | [http://localhost:5173](http://localhost:5173) | Interface principal do Tasktion |
+| **Backend (Health)** | [http://localhost:8000/health](http://localhost:8000/health) | Status da API e conectividade com o PostgreSQL |
+| **Swagger UI (OpenAPI)** | [http://localhost:8000/docs](http://localhost:8000/docs) | Documentação interativa da API |
+| **PostgreSQL** | `127.0.0.1:5432` | Banco de dados (exposto apenas em loopback) |
 
-#### 🧰 Comandos Úteis do Docker Compose
+#### Comandos Úteis do Docker Compose
 
 ```bash
-# Acompanhar os logs em tempo real (caso tenha subido com -d)
-docker compose logs -f
-
-# Acompanhar logs apenas do backend
-docker compose logs -f backend
-
-# Parar os containers mantendo os dados salvos no banco
-docker compose down
-
-# Parar os containers e APAGAR os dados do banco (reset completo)
-docker compose down -v
-
-# Reiniciar um serviço específico
-docker compose restart backend
+docker compose ps                   # Verificar saúde dos containers
+docker compose logs -f backend      # Acompanhar logs da API
+docker compose down                 # Parar containers mantendo os dados do banco
+docker compose down -v              # Parar containers e resetar o volume do banco
 ```
-
-> **Dica (Primeiro Boot):** Na primeira execução, o PostgreSQL pode levar alguns segundos inicializando o volume de dados antes de aceitar conexões. Caso o container `tasktion_backend` tente conectar antes do banco ficar pronto, o Docker irá reiniciá-lo automaticamente (`restart: always`) em seguida.
 
 ---
 
 ### 4. Opção B — Rodando Localmente (Sem Docker)
 
-Caso queira rodar os serviços diretamente no seu sistema operacional:
-
-#### Passo 1: Preparar o Banco PostgreSQL
-Certifique-se de que o PostgreSQL está rodando localmente na porta `5432` e crie o banco de dados `tasktion`:
-
+#### Banco de Dados
+Crie o banco `tasktion` no PostgreSQL local:
 ```sql
 CREATE DATABASE tasktion;
 ```
 
-#### Passo 2: Subir o Backend (FastAPI)
+#### Backend (FastAPI + Alembic)
 
-Abra um terminal na pasta `backend`:
-
-**No Windows (PowerShell):**
+**Windows (PowerShell):**
 ```powershell
 cd backend
-
-# Criar e ativar ambiente virtual Python
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt -r requirements-dev.txt
 
-# Instalar dependências
-pip install -r requirements.txt
-
-# Definir variáveis de ambiente da sessão (apontando para localhost)
 $env:DATABASE_URL="postgresql+asyncpg://postgres:postgres@localhost:5432/tasktion"
-$env:IA_API_KEY="gsk_sua_chave_real_da_groq_aqui"
+$env:IA_API_KEY="sua_chave_aqui"
 
-# Iniciar servidor FastAPI com hot-reload
-uvicorn main:app --host 0.0.0.0 --port 8000 --reload
+alembic upgrade head
+uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
 ```
 
-**No Linux / macOS (Bash):**
+**Linux / macOS (Bash):**
 ```bash
 cd backend
-
-# Criar e ativar ambiente virtual Python
 python3 -m venv .venv
 source .venv/bin/activate
+pip install -r requirements.txt -r requirements-dev.txt
 
-# Instalar dependências
-pip install -r requirements.txt
-
-# Exportar variáveis de ambiente (apontando para localhost)
 export DATABASE_URL="postgresql+asyncpg://postgres:postgres@localhost:5432/tasktion"
-export IA_API_KEY="gsk_sua_chave_real_da_groq_aqui"
+export IA_API_KEY="sua_chave_aqui"
 
-# Iniciar servidor FastAPI com hot-reload
-uvicorn main:app --host 0.0.0.0 --port 8000 --reload
+alembic upgrade head
+uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
 ```
 
-#### Passo 3: Subir o Frontend (React + Vite)
-
-Abra um **segundo terminal** na pasta `frontend`:
-
+#### Frontend (React + Vite)
 ```bash
 cd frontend
-
-# Instalar pacotes Node
 npm install
-
-# Iniciar servidor de desenvolvimento Vite (http://localhost:5173)
 npm run dev
 ```
 
-Outros comandos disponíveis no frontend (`frontend/package.json`):
-- `npm run build` — Gera o bundle otimizado de produção na pasta `dist/`.
-- `npm run preview` — Serve localmente o build gerado para conferência.
-- `npm run lint` — Executa análise estática de código com `oxlint`.
+---
+
+## Autenticação JWT & Multi-usuário
+
+Todas as rotas de negócio (`/api/tasks`, `/api/subtasks`, `/api/ai`, `/api/focus`, `/api/user`) exigem o cabeçalho `Authorization: Bearer <access_token>`.
+
+1. **Cadastro:** `POST /api/auth/register` com `name`, `email` e `password` (mín. 8 caracteres) cria o usuário com senha em hash **Argon2id**, inicializa `UserSettings` e já retorna o token JWT.
+2. **Login:** `POST /api/auth/login` valida credenciais e retorna o token JWT + perfil do usuário.
+3. **Sessão Atual:** `GET /api/auth/me` retorna os dados atualizados do usuário autenticado.
+4. **Isolamento:** Todas as consultas filtram por `user_id == current_user.id`. Tentativas de acessar recursos de outro usuário retornam `404 Not Found` (evitando vazamento de existência de IDs).
 
 ---
 
-## 📁 Estrutura do Projeto
+## Configuração dos 5 Provedores de IA
 
-```text
-Tasktion/
-├── .env.example              # Modelo de variáveis de ambiente
-├── docker-compose.yml        # Orquestração dos containers (db, backend, frontend)
-├── backend/
-│   ├── Dockerfile            # Imagem Docker da API Python
-│   ├── requirements.txt      # Dependências Python (FastAPI, SQLAlchemy, Groq...)
-│   ├── database.py           # Configuração do engine assíncrono e sessão do banco
-│   ├── models.py             # Modelos ORM (User, Task, Subtask)
-│   ├── schemas.py            # Schemas Pydantic de entrada e saída
-│   └── main.py               # Rotas REST, motor de gamificação e integração com IA
-└── frontend/
-    ├── Dockerfile            # Imagem Docker do servidor Vite
-    ├── package.json          # Dependências e scripts NPM
-    ├── tailwind.config.js    # Design tokens, paleta dark mode e tipografia
-    └── src/
-        ├── App.jsx           # Estado principal, integração com API e colunas Kanban
-        └── components/       # Header, Sidebar, GamificationBar e Cards de Tarefas/IA
+O Tasktion usa um adapter unificado (`backend/app/services/ai_service.py`) compatível com o endpoint `/chat/completions` (OpenAI-compatible), permitindo alternar entre 5 provedores sem instalar SDKs proprietários:
+
+| Provedor (`IA_PROVIDER`) | Endpoint Padrão | Exemplos de Modelos (`IA_MODEL`) | Chave de API |
+| :--- | :--- | :--- | :--- |
+| **`groq`** *(padrão)* | `https://api.groq.com/openai/v1` | `openai/gpt-oss-20b`, `llama-3.3-70b-versatile` | `gsk_...` ([console.groq.com](https://console.groq.com/keys)) |
+| **`openai`** | `https://api.openai.com/v1` | `gpt-4o-mini`, `gpt-4.1-mini` | `sk-...` ([platform.openai.com](https://platform.openai.com/api-keys)) |
+| **`gemini`** | `https://generativelanguage.googleapis.com/v1beta/openai` | `gemini-2.5-flash`, `gemini-2.5-pro` | `AIza...` ([aistudio.google.com](https://aistudio.google.com/apikey)) |
+| **`openrouter`** | `https://openrouter.ai/api/v1` | `openai/gpt-4o-mini`, `google/gemini-2.5-flash` | `sk-or-...` ([openrouter.ai](https://openrouter.ai/keys)) |
+| **`ollama`** | `OLLAMA_BASE_URL` (`http://host.docker.internal:11434/v1`) | `llama3.2`, `qwen2.5:7b` | Não obrigatória |
+
+### Prioridade de Resolução (BYOK — Bring Your Own Key)
+1. Se o usuário configurou provedor, modelo e/ou `custom_api_key` na aba **Configurações** (`PATCH /api/user/settings`), esses valores têm prioridade para as chamadas daquele usuário.
+2. Caso não tenha chave própria cadastrada, o backend utiliza a chave global `IA_API_KEY` do `.env` (quando o provedor escolhido corresponde ao provedor padrão ou quando configurada globalmente).
+3. As respostas da API **nunca** devolvem a `custom_api_key` em texto puro — apenas `has_custom_api_key: true` e o campo `custom_api_key` mascarado (ex.: `AIza...90ab`).
+4. Use o botão **Testar Conexão com IA** (`POST /api/ai/test-connection`) na aba Configurações para validar credenciais e latência em tempo real.
+
+---
+
+## Migrações de Banco de Dados (Alembic)
+
+O schema nunca é criado com `Base.metadata.create_all()` no código da aplicação; toda alteração é versionada em `backend/alembic/versions/`.
+
+```bash
+# Aplicar todas as migrações pendentes (via Docker)
+docker compose exec backend alembic upgrade head
+
+# Ver revisão atual e histórico
+docker compose exec backend alembic current
+docker compose exec backend alembic history
+
+# Reverter a última migração
+docker compose exec backend alembic downgrade -1
+
+# Criar uma nova migração autogerada após alterar models
+docker compose exec backend alembic revision --autogenerate -m "descricao_da_mudanca"
 ```
 
 ---
 
-## 🔌 Principais Endpoints da API
+## Suíte Completa de Testes Automatizados (4 Camadas)
 
-- `GET /api/user` — Retorna nível, XP atual, XP necessário e estatísticas do usuário.
-- `GET /api/tasks` — Lista todas as tarefas principais com suas respectivas subtarefas.
-- `POST /api/breakdown` — Envia um objetivo em texto livre para a IA desmembrar em subtarefas (ou retornar perguntas de clarificação).
-- `POST /api/tasks/{task_id}/rebuild` — Reestrutura o plano de subtarefas via IA com base no feedback do usuário.
-- `POST /api/tasks/{task_id}/subtasks` — Adiciona manualmente um novo passo a uma tarefa existente.
-- `PATCH /api/subtasks/{subtask_id}` — Marca/desmarca uma subtarefa, atualiza o XP/nível do usuário e recalcula o status da tarefa pai.
-- `PATCH /api/tasks/{task_id}` — Atualiza manualmente o status de uma tarefa pai.
-- `DELETE /api/tasks/{task_id}` — Exclui uma tarefa e todas as suas subtarefas.
+O projeto possui testes automatizados cobrindo regras puras de domínio, integração real com PostgreSQL 15, jornada E2E de usuário, componentes React/Vitest, análise estática (`oxlint`) e build de produção:
+
+| Camada | Ferramentas | Localização | Meta de Qualidade |
+| :--- | :--- | :--- | :--- |
+| **1. Unitários Backend** | `pytest` | `backend/tests/unit/` | Segurança JWT/Argon2, matemática determinística de XP/streak/badges, schemas/prompts de IA, config e guardas arquiteturais |
+| **2. Integração Backend & DB** | `pytest`, `pytest-asyncio`, `httpx` | `backend/tests/integration/` | Migrações Alembic (`upgrade`/`downgrade`), `CASCADE`, Auth JWT, isolamento multi-usuário, CRUD/filtros/reordenação, 5 provedores de IA + `503`, Foco `+15% XP` e Analytics |
+| **3. Jornada E2E API** | `pytest`, `httpx` | `backend/tests/e2e/` | Fluxo completo do zero: `/health` → cadastro → login → BYOK Gemini → clarificação IA + Quick Win → tarefa manual atrasada + filtros → edição/reordenação → rebuild seguro → Foco Pomodoro `+15% XP` → Level Up + Badges + Analytics 30d → isolamento de 2º usuário |
+| **4. Unitários, UI & Build Frontend** | `Vitest`, Testing Library, `v8`, `oxlint`, `Vite` | `frontend/src/__tests__/` | `api.js`, `usePomodoro`, Auth, Tema Dark/Light + Mobile Drawer, `TaskCard` Accordion, Optimistic UI + Rollback, Fallback `503`, Undo Delete, Focus/Analytics/Settings |
+
+### Executando Toda a Suíte em Um Único Comando
+
+Com o Docker Compose rodando (`docker compose up -d`), execute na raiz do repositório (Windows PowerShell):
+
+```powershell
+.\scripts\run_all_tests.ps1
+```
+
+O script executa sequencialmente e falha imediatamente (*fail-fast*) em caso de erro:
+1. Validação do `docker-compose.yml` (`docker compose config --quiet`).
+2. **Backend (Unit + Integration + E2E):** `pytest --cov=app --cov-report=term-missing --cov-fail-under=85 -W error::DeprecationWarning` dentro do container `tasktion_backend` contra PostgreSQL 15 real.
+3. **Frontend Lint:** `npm run lint` (`oxlint`, exige **0 erros**).
+4. **Frontend Testes + Cobertura:** `npm run test:coverage` (`vitest run --coverage`, exige **100% passando** e cobertura de linhas **`>= 80%`**).
+5. **Frontend Build de Produção:** `npm run build` (Vite bundle limpo).
+6. **Smoke Check ao Vivo:** `GET http://localhost:8000/health` validando `status == "ok"` e `database == "connected"`.
+
+> **Flags úteis do script:**
+> - `.\scripts\run_all_tests.ps1 -SkipSmoke` — Pula a verificação HTTP em `localhost:8000/health`.
+> - `.\scripts\run_all_tests.ps1 -SkipBackend -SkipSmoke` — Executa validação do Compose + Lint, Testes/Cobertura e Build do Frontend sem depender do daemon Docker ativo.
+> - `.\scripts\run_all_tests.ps1 -UseDockerFrontend` — Executa lint, testes e build do frontend dentro do container `tasktion_frontend`.
+
+### Comandos Individuais
+
+```powershell
+# Backend (todos os testes + cobertura >= 85% + zero DeprecationWarnings)
+docker compose exec -T backend pytest --cov=app --cov-report=term-missing --cov-fail-under=85 -W error::DeprecationWarning
+
+# Backend (apenas E2E)
+docker compose exec -T backend pytest tests/e2e/test_full_user_journey.py -v
+
+# Frontend (na pasta frontend/)
+npm run lint
+npm run test:coverage
+npm run build
+```
 
 ---
 
-## 📋 Núcleo do Projeto & Requisitos de Arquitetura
+## Estrutura do Projeto
 
-### Requisitos Funcionais
-
-- **Entrada de Tarefas e Prazos (Input):** Inserção de tarefa principal em texto livre (ex: *"Organizar a festa de aniversário"*) e, opcionalmente, definição de Data de Vencimento.
-- **Processamento por IA (Desmembramento):** Envio da tarefa para a IA retornar automaticamente subtarefas menores e estruturadas.
-- **Categorização Automática:** Classificação de esforço/dificuldade em `Fácil`, `Médio` ou `Demorado`.
-- **Quadro Kanban Hierárquico:**
-  - Colunas (`A Fazer`, `Em Andamento`, `Concluído`) exibindo os Cards Pai com suas subtarefas contidas em formato de checklist.
-  - Barra de progresso visual por card preenchida conforme as subtarefas são concluídas.
-- **Controle Manual (CRUD / Plano B):** Autonomia para adicionar passos manualmente, excluir tarefas e gerenciar o plano.
-- **Sistema de Esclarecimento (Feedback Loop):** Se a tarefa inserida for muito vaga (ex: *"Estudar"*), a IA devolve perguntas de contexto antes de gerar o checklist.
-- **Correção de Rota (Reestruturação):** Opção *"Reestruturar"* permitindo explicar à IA o que ajustar para gerar um novo plano.
-- **Gamificação:** Concessão de XP e progressão de nível conforme conclusão de subtarefas, ponderada pela dificuldade.
-
-### Requisitos Não Funcionais
-
-- **Comunicação Assíncrona:** Chamadas à IA e ao PostgreSQL puramente assíncronas (`async`/`await`).
-- **Segurança de Chaves:** Chave da API de IA mantida estritamente no backend via `.env`.
-- **Infraestrutura Portátil:** Ambiente padronizado via Docker Compose.
+```text
+tasktion/
+├── .env.example                      # Modelo de variáveis de ambiente
+├── docker-compose.yml                # Orquestração PostgreSQL 15 + Backend + Frontend
+├── readme.md                         # Documentação principal
+├── scripts/
+│   └── run_all_tests.ps1             # Runner unificado da suíte (4 camadas + Smoke)
+├── backend/
+│   ├── Dockerfile                    # Multi-stage (base / dev / runtime) não-root
+│   ├── alembic.ini                   # Configuração Alembic
+│   ├── pytest.ini                    # Configuração Pytest (asyncio_mode=auto, markers)
+│   ├── .coveragerc                   # Configuração coverage.py (greenlet + thread)
+│   ├── entrypoint.sh                 # Aplica `alembic upgrade head` antes do Uvicorn
+│   ├── requirements.txt              # Dependências de runtime
+│   ├── requirements-dev.txt          # Dependências de testes (pytest, coverage)
+│   ├── alembic/
+│   │   ├── env.py
+│   │   └── versions/                 # 0001_initial_schema.py, 0002_expand_ai_providers.py
+│   ├── app/
+│   │   ├── main.py                   # App factory, lifespan, CORS, handler 503 e routers
+│   │   ├── core/                     # config.py, database.py, security.py
+│   │   ├── models/                   # user.py, task.py, gamification.py
+│   │   ├── schemas/                  # auth.py, user.py, task.py, ai.py, gamification.py
+│   │   ├── services/                 # auth_service.py, ai_service.py, gamification_service.py
+│   │   └── routers/                  # health.py, auth.py, users.py, tasks.py, subtasks.py, ai.py, focus.py
+│   └── tests/
+│       ├── conftest.py               # Fixtures de DB isolado, AsyncClient e JWT
+│       ├── unit/                     # Testes puros de domínio e guardas estáticas
+│       ├── integration/              # Testes contra PostgreSQL 15 real
+│       └── e2e/                      # test_full_user_journey.py
+└── frontend/
+    ├── Dockerfile                    # Node 22 Alpine não-root
+    ├── package.json                  # Scripts dev, build, lint, test, test:coverage
+    ├── tailwind.config.js            # Tokens RGB Light/Dark e tipografia
+    ├── vite.config.js                # Proxy /api + configuração Vitest & v8 coverage
+    └── src/
+        ├── App.jsx                   # Providers globais, rotas e views autenticadas
+        ├── theme.css                 # Tokens de cor Light/Dark
+        ├── services/api.js           # Cliente HTTP centralizado (Bearer JWT + erros tipados)
+        ├── contexts/                 # AuthContext, ThemeContext, ToastContext
+        ├── hooks/                    # useTasks (Optimistic UI + Undo), usePomodoro
+        ├── views/                    # AuthView, KanbanView, FocusView, AnalyticsView, SettingsView
+        ├── components/               # layout/, kanban/, ai/, ui/
+        └── __tests__/                # unit/ e components/ (Vitest + Testing Library)
+```
 
 ---
 
-## 🔄 Fluxos Principais de Ação (User Journeys)
+## Principais Endpoints da API
 
-### Fluxo Direto (Caminho Feliz)
-1. O usuário digita *"Limpar a casa para visita"*.
-2. O FastAPI aciona a IA de forma assíncrona e recebe de 3 a 5 subtarefas com recompensas de XP.
-3. O frontend renderiza o card na coluna **A Fazer**.
-4. Ao marcar a primeira subtarefa, a barra de progresso avança, o usuário ganha XP e o card move-se automaticamente para **Em Andamento**.
-5. Ao concluir todas as subtarefas, o card move-se automaticamente para **Concluído**.
+### Saúde & Autenticação
+| Método | Endpoint | Descrição |
+| :--- | :--- | :--- |
+| `GET` | `/health` | Verifica disponibilidade da API e conexão com o PostgreSQL |
+| `POST` | `/api/auth/register` | Cria nova conta (Argon2id) e retorna token JWT |
+| `POST` | `/api/auth/login` | Autentica usuário e retorna token JWT |
+| `GET` | `/api/auth/me` | Retorna perfil e nível atual do usuário autenticado |
 
-### Fluxo de Ambiguidade
-1. O usuário digita *"Estudar"*.
-2. A IA detecta falta de contexto e retorna perguntas de clarificação.
-3. O frontend exibe o card **Refinamento de Contexto IA** para o usuário responder aos detalhes.
-4. Com o contexto enriquecido, a IA gera o checklist acionável.
+### Usuário, Analytics & Configurações
+| Método | Endpoint | Descrição |
+| :--- | :--- | :--- |
+| `GET` | `/api/user/stats` | Nível, XP atual/necessário, `total_xp`, `streak` e `record_streak` |
+| `GET` | `/api/user/analytics` | Série histórica de 7/30 dias, progresso da meta diária e 8 badges |
+| `GET` | `/api/user/settings` | Preferências de tema, metas, Pomodoro e IA (com `custom_api_key` mascarada) |
+| `PATCH` | `/api/user/settings` | Atualiza provedor de IA, modelo, `custom_api_key`, estilo e metas |
+
+### Tarefas & Subtarefas (Kanban)
+| Método | Endpoint | Descrição |
+| :--- | :--- | :--- |
+| `GET` | `/api/tasks` | Lista tarefas do usuário com filtros (`search`, `difficulty`, `tag`, `overdue`) |
+| `POST` | `/api/tasks` | Cria tarefa manual (com `due_date`, `tags`, `difficulty` e subtarefas opcionais) |
+| `GET` | `/api/tasks/{task_id}` | Detalha uma tarefa específica do usuário |
+| `PATCH` | `/api/tasks/{task_id}` | Atualiza título, status, dificuldade, prazo ou tags |
+| `DELETE` | `/api/tasks/{task_id}` | Exclui tarefa e suas subtarefas (`CASCADE`) |
+| `POST` | `/api/tasks/reorder` | Persiste nova coluna e ordem dos cards após Drag-and-Drop |
+| `POST` | `/api/tasks/{task_id}/subtasks` | Adiciona subtarefa manual a uma tarefa existente |
+| `POST` | `/api/tasks/{task_id}/subtasks/reorder` | Persiste nova ordem das subtarefas dentro do card |
+| `PATCH` | `/api/subtasks/{subtask_id}` | Edita texto/tempo ou conclui/desmarca subtarefa (atualiza XP, streak, badges e status da tarefa) |
+| `DELETE` | `/api/subtasks/{subtask_id}` | Exclui subtarefa individual e recalcula status da tarefa pai |
+
+### Inteligência Artificial & Modo Foco
+| Método | Endpoint | Descrição |
+| :--- | :--- | :--- |
+| `POST` | `/api/ai/breakdown` | Desmembra objetivo em subtarefas + Quick Win ou devolve perguntas de clarificação (`503` em indisponibilidade) |
+| `POST` | `/api/tasks/{task_id}/rebuild` | Reestrutura plano via IA preservando concluídas (`preserve_completed=True`) |
+| `POST` | `/api/ai/test-connection` | Testa conectividade e latência do provedor/chave configurados |
+| `GET` | `/api/focus/recommendation` | Recomenda a próxima subtarefa ideal para iniciar o Pomodoro |
+| `POST` | `/api/focus/complete/{subtask_id}` | Conclui subtarefa via Modo Foco aplicando bônus de **`+15% XP`** e registrando sessão de foco |
