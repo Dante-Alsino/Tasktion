@@ -217,7 +217,6 @@ export default function SettingsView({ onSettingsSaved }) {
       </div>
 
       <form onSubmit={handleSave} className="flex flex-col gap-space-lg">
-        {/* Seção 1: Motor de IA */}
         <div className="bg-surface-container-low border border-outline-variant/30 rounded-2xl p-space-lg flex flex-col gap-space-base">
           <div className="flex items-center gap-space-sm">
             <span className="material-symbols-outlined text-primary text-[22px]">auto_awesome</span>
@@ -302,7 +301,6 @@ export default function SettingsView({ onSettingsSaved }) {
             </div>
           </div>
 
-          {/* Chave de API Própria */}
           <div className="flex flex-col gap-space-xs">
             <div className="flex items-center justify-between gap-space-xs flex-wrap">
               <label
@@ -350,7 +348,6 @@ export default function SettingsView({ onSettingsSaved }) {
             />
           </div>
 
-          {/* Botão Testar Conexão ao Vivo */}
           <div className="flex flex-col gap-space-sm pt-space-xs">
             <div className="flex items-center justify-between gap-space-sm flex-wrap">
               <span className="font-body-sm text-body-sm text-outline">
@@ -386,7 +383,6 @@ export default function SettingsView({ onSettingsSaved }) {
           </div>
         </div>
 
-        {/* Seção 2: Metas Diárias, Pomodoro & Aparência */}
         <div className="bg-surface-container-low border border-outline-variant/30 rounded-2xl p-space-lg flex flex-col gap-space-base">
           <div className="flex items-center gap-space-sm">
             <span className="material-symbols-outlined text-secondary text-[22px]">tune</span>

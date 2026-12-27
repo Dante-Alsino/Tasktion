@@ -238,7 +238,7 @@ def test_cloud_provider_without_any_api_key_raises_ai_unavailable() -> None:
 def test_global_env_api_key_is_never_sent_to_different_cloud_provider(
     target_provider: str,
 ) -> None:
-    """Regressão Ponto #1 (A-01): chave global do provedor padrão não pode vazar para outro provedor."""
+    """Chave global do provedor padrão não pode vazar para outro provedor."""
     app_cfg = Settings(
         _env_file=None,
         IA_PROVIDER="groq",

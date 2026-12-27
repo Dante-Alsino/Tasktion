@@ -18,7 +18,6 @@ export default function GamificationBar({ userStats }) {
     <section className="w-full mb-space-xl">
       <div className="bg-surface-container-low border border-outline-variant/30 rounded-2xl p-space-base shadow-sm">
         <div className="grid grid-cols-1 md:grid-cols-3 gap-space-lg items-center">
-          {/* Metric 1: Daily XP Progress */}
           <div className="flex items-center gap-space-base min-w-0">
             <div className="relative w-12 h-12 shrink-0 flex items-center justify-center">
               <svg className="w-full h-full -rotate-90" viewBox="0 0 44 44">
@@ -66,7 +65,6 @@ export default function GamificationBar({ userStats }) {
             </div>
           </div>
 
-          {/* Metric 2: Velocity & Streak */}
           <div className="flex items-center gap-space-base min-w-0">
             <div className="w-10 h-10 rounded-xl bg-surface-container-high flex items-center justify-center text-secondary shrink-0">
               <span
@@ -93,7 +91,6 @@ export default function GamificationBar({ userStats }) {
             </div>
           </div>
 
-          {/* Metric 3: Active Throughput */}
           <div className="flex items-center justify-between md:justify-end gap-space-lg">
             <div className="flex flex-col md:text-right">
               <span className="font-label-sm text-label-sm text-outline uppercase tracking-wider">

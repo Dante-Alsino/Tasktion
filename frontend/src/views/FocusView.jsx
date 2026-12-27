@@ -159,7 +159,6 @@ export default function FocusView({
 
   return (
     <section className="max-w-3xl mx-auto flex flex-col gap-space-lg">
-      {/* Cabeçalho e seletor de passo */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-space-sm bg-surface-container-low border border-outline-variant/30 rounded-2xl p-space-md">
         <div className="flex items-center gap-space-sm min-w-0">
           <div className="w-10 h-10 rounded-xl bg-primary-container/30 text-primary flex items-center justify-center shrink-0">
@@ -189,9 +188,7 @@ export default function FocusView({
         </select>
       </div>
 
-      {/* Card Principal de Foco + Timer Pomodoro */}
       <div className="bg-surface-container-low border border-primary/30 rounded-3xl p-space-xl shadow-lg flex flex-col items-center text-center gap-space-lg">
-        {/* Identificação da Tarefa e Passo */}
         <div className="flex flex-col items-center gap-space-xs max-w-xl">
           <div className="flex items-center justify-center gap-space-xs flex-wrap">
             <span className="font-code-sm text-code-sm px-space-xs py-space-xxs rounded bg-surface-container-highest text-outline">
@@ -220,7 +217,6 @@ export default function FocusView({
           </div>
         </div>
 
-        {/* Alternador de Fase Foco / Descanso */}
         <div className="inline-flex items-center gap-space-xs p-1 rounded-xl bg-surface-container">
           <button
             type="button"
@@ -246,7 +242,6 @@ export default function FocusView({
           </button>
         </div>
 
-        {/* Relógio Circular Pomodoro */}
         <div className="relative w-52 h-52 flex items-center justify-center">
           <svg className="w-full h-full -rotate-90" viewBox="0 0 200 200">
             <circle
@@ -285,7 +280,6 @@ export default function FocusView({
           </div>
         </div>
 
-        {/* Controles do Timer */}
         <div className="flex items-center justify-center gap-space-sm flex-wrap">
           {pomodoro.isRunning ? (
             <button
@@ -328,7 +322,6 @@ export default function FocusView({
           </button>
         </div>
 
-        {/* Ação Final de Conclusão com Bônus */}
         <div className="w-full pt-space-md border-t border-outline-variant/30 flex flex-col sm:flex-row items-center justify-between gap-space-sm">
           <span className="font-body-sm text-body-sm text-outline">
             Ciclos completos agora: <strong className="text-on-surface">{pomodoro.completedSessions}</strong>

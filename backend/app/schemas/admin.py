@@ -1,4 +1,4 @@
-"""Schemas Pydantic v2 do Painel Admin de Diagnóstico & Execução de Testes (Fase V2.4 — F-01)."""
+"""Schemas Pydantic v2 do Painel Admin de Diagnóstico & Execução de Testes."""
 
 from datetime import datetime
 from typing import Literal

@@ -498,7 +498,7 @@ def build_weekly_system_prompt(
     *,
     force_plan: bool = False,
 ) -> str:
-    """Constrói a instrução fixa `role: 'system'` para o Planejador Semanal Multi-Card (F-02).
+    """Constrói a instrução fixa `role: 'system'` para o Planejador Semanal Multi-Card.
 
     IMPORTANTE: Nenhum dado do usuário (nem tarefas abertas) é interpolado neste prompt.
     """

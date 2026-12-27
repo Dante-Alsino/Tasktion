@@ -22,31 +22,24 @@ class Settings(BaseSettings):
 
     ENVIRONMENT: Literal["development", "test", "production"] = "development"
 
-    # --- Banco de dados ---
     DATABASE_URL: str = "postgresql+asyncpg://postgres:postgres@db:5432/tasktion"
     SQL_ECHO: bool = False
 
-    # --- Segurança / JWT (usado a partir da Fase 2) ---
     JWT_SECRET_KEY: str = INSECURE_DEV_JWT_SECRET
     JWT_ALGORITHM: str = "HS256"
     JWT_EXPIRE_MINUTES: int = 60 * 24 * 7
-    # Chave dedicada para cifrar segredos em repouso (ex.: custom_api_key). Se omitida, deriva de JWT_SECRET_KEY.
+    # Se omitida, deriva de JWT_SECRET_KEY.
     ENCRYPTION_KEY: SecretStr | None = None
-    # Rate limiting em memória nas rotas sensíveis (/api/auth/* e /api/ai/*).
     RATE_LIMIT_ENABLED: bool = True
 
-    # --- CORS ---
     # `NoDecode` evita o parse JSON automático e permite a forma "a,b,c" no .env.
     CORS_ORIGINS: Annotated[list[str], NoDecode] = [
         "http://localhost:5173",
         "http://127.0.0.1:5173",
     ]
 
-    # --- Administração / Diagnóstico (Fase V2.4 — F-01) ---
-    # Lista de e-mails com acesso ao Painel Admin de Diagnóstico & Testes (separados por vírgula).
     ADMIN_EMAILS: Annotated[list[str], NoDecode] = []
 
-    # --- IA (usado a partir da Fase 4) ---
     IA_PROVIDER: Literal["groq", "openai", "gemini", "openrouter", "ollama"] = "groq"
     IA_MODEL: str = "openai/gpt-oss-20b"
     IA_API_KEY: SecretStr | None = None

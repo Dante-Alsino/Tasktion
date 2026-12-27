@@ -218,7 +218,6 @@ export default function WeeklyPlannerModal({
       className="fixed inset-0 z-50 flex items-center justify-center p-gutter-mobile bg-black/65 backdrop-blur-sm"
     >
       <div className="w-full max-w-3xl rounded-2xl bg-surface-container-low border border-outline-variant/40 p-space-lg sm:p-space-xl shadow-2xl max-h-[92vh] overflow-y-auto flex flex-col gap-space-base">
-        {/* Header */}
         <div className="flex items-start justify-between gap-space-sm">
           <div>
             <div className="flex items-center gap-space-xs">
@@ -257,7 +256,6 @@ export default function WeeklyPlannerModal({
           </div>
         )}
 
-        {/* Etapa 1: Input do Objetivo Semanal */}
         {step === 'input' && (
           <form onSubmit={handleSubmitGoal} className="flex flex-col gap-space-base">
             <div className="rounded-xl bg-surface-container p-space-sm border border-outline-variant/30 flex items-center gap-space-xs font-body-sm text-body-sm text-on-surface-variant">
@@ -317,7 +315,6 @@ export default function WeeklyPlannerModal({
           </form>
         )}
 
-        {/* Etapa 2: Clarificação da Semana */}
         {step === 'clarify' && (
           <form onSubmit={handleSubmitClarification} className="flex flex-col gap-space-md">
             <p className="font-body-md text-body-md text-on-surface">
@@ -369,7 +366,6 @@ export default function WeeklyPlannerModal({
           </form>
         )}
 
-        {/* Etapa 3: Pré-visualização Editável dos Cards */}
         {step === 'preview' && (
           <div data-testid="weekly-preview-list" className="flex flex-col gap-space-base">
             <div className="rounded-xl bg-primary-container/20 border border-primary/30 p-space-md flex flex-col sm:flex-row sm:items-center justify-between gap-space-sm">
@@ -470,7 +466,6 @@ export default function WeeklyPlannerModal({
                     </div>
                   </div>
 
-                  {/* Subtarefas do card */}
                   <div className="flex flex-col gap-1.5 pt-1">
                     <span className="font-label-sm text-label-sm text-outline">
                       Subtarefas ({card.subtasks.length})

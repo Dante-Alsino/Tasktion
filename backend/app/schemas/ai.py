@@ -9,9 +9,7 @@ from app.schemas.task import TaskDifficulty, TaskResponse, _clean_tags
 from app.schemas.user import AIProvider
 
 
-# ----------------------------------------------------------------------------
-# Validação rigorosa do payload JSON retornado pelos LLMs (dados não confiáveis)
-# ----------------------------------------------------------------------------
+# Validação do payload JSON retornado pelos LLMs (dados não confiáveis)
 class AISubtaskDraft(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
@@ -161,9 +159,7 @@ def validate_ai_weekly_plan_payload(
     return _WEEKLY_PLAN_RESULT_ADAPTER.validate_python(raw_data)
 
 
-# ----------------------------------------------------------------------------
 # Contratos HTTP dos endpoints de IA
-# ----------------------------------------------------------------------------
 class AIBreakdownRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 

@@ -1,4 +1,4 @@
-"""Guardas estáticas: regras de arquitetura da Fase 1 verificadas via AST."""
+"""Guardas estáticas de arquitetura verificadas via AST."""
 
 import ast
 from pathlib import Path
@@ -38,7 +38,7 @@ def test_cors_wildcard_is_not_hardcoded() -> None:
 
 
 def test_no_legacy_single_user_query_remains() -> None:
-    """Fase 2 DoD: nenhuma ocorrência de `select(User).limit(1)` resta no backend."""
+    """Nenhuma ocorrência de `select(User).limit(1)` deve existir no backend."""
     offenders = []
     for path in (BACKEND_DIR / "app").rglob("*.py"):
         content = path.read_text(encoding="utf-8")
@@ -48,7 +48,7 @@ def test_no_legacy_single_user_query_remains() -> None:
 
 
 def test_no_deprecated_fastapi_or_pydantic_v1_constructs() -> None:
-    """Fase 2 DoD: zero `@app.on_event` ou `class Config:` nos módulos da aplicação."""
+    """Zero `@app.on_event` ou `class Config:` nos módulos da aplicação."""
     offenders = []
     for path in (BACKEND_DIR / "app").rglob("*.py"):
         tree = ast.parse(path.read_text(encoding="utf-8"))
@@ -61,7 +61,7 @@ def test_no_deprecated_fastapi_or_pydantic_v1_constructs() -> None:
 
 
 def test_each_route_and_service_function_has_at_most_one_commit() -> None:
-    """Fase 3 DoD: cada função de rota ou serviço realiza no máximo um único `db.commit()`."""
+    """Cada função de rota ou serviço deve realizar no máximo um único `db.commit()`."""
     offenders = []
     target_dirs = [BACKEND_DIR / "app" / "routers", BACKEND_DIR / "app" / "services"]
     for folder in target_dirs:

@@ -1,4 +1,4 @@
-"""Serviço de autodiagnóstico não-destrutivo e execução isolada da suíte Pytest (F-01)."""
+"""Serviço de autodiagnóstico não-destrutivo e execução isolada da suíte Pytest."""
 
 import asyncio
 import importlib.util

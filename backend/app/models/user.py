@@ -29,7 +29,7 @@ class User(Base):
         primary_key=True, default=uuid.uuid4, server_default=text("gen_random_uuid()")
     )
     name: Mapped[str] = mapped_column(String(120))
-    # A aplicação normaliza para minúsculas antes de gravar (Fase 2).
+    # A aplicação normaliza para minúsculas antes de gravar.
     email: Mapped[str] = mapped_column(String(320), unique=True)
     password_hash: Mapped[str] = mapped_column(String(255))
 
@@ -79,7 +79,7 @@ class UserSettings(Base):
         String(120), default="openai/gpt-oss-20b", server_default="openai/gpt-oss-20b"
     )
     ai_style: Mapped[str] = mapped_column(String(20), default="balanced", server_default="balanced")
-    # Chave própria do usuário. Nunca é retornada em texto aberto pela API (Fase 2).
+    # Chave própria do usuário, armazenada cifrada e nunca retornada em texto aberto.
     custom_api_key: Mapped[str | None] = mapped_column(String(512))
     daily_xp_goal: Mapped[int] = mapped_column(Integer, default=100, server_default="100")
     daily_tasks_goal: Mapped[int] = mapped_column(Integer, default=3, server_default="3")

@@ -136,7 +136,6 @@ export default function AdminDiagnosticsView() {
 
   return (
     <section className="max-w-5xl mx-auto flex flex-col gap-space-lg">
-      {/* Cabeçalho */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-space-sm">
         <div>
           <div className="flex items-center gap-space-xs">
@@ -164,7 +163,6 @@ export default function AdminDiagnosticsView() {
         </button>
       </div>
 
-      {/* Cards de Panorama do Ambiente */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-space-base">
         <div
           data-testid="diag-card-db"
@@ -235,7 +233,6 @@ export default function AdminDiagnosticsView() {
         </div>
       </div>
 
-      {/* Bloco 1: Autodiagnóstico Rápido (Funciona em qualquer ambiente, inclusive celular/nuvem) */}
       <div className="bg-surface-container-low border border-outline-variant/30 rounded-2xl p-space-lg flex flex-col gap-space-base">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-space-base">
           <div>
@@ -327,7 +324,6 @@ export default function AdminDiagnosticsView() {
         )}
       </div>
 
-      {/* Bloco 2: Executor da Suíte Automatizada Pytest */}
       <div className="bg-surface-container-low border border-outline-variant/30 rounded-2xl p-space-lg flex flex-col gap-space-base">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-space-base">
           <div>
