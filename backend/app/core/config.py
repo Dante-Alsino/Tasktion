@@ -31,6 +31,8 @@ class Settings(BaseSettings):
     # Se omitida, deriva de JWT_SECRET_KEY.
     ENCRYPTION_KEY: SecretStr | None = None
     RATE_LIMIT_ENABLED: bool = True
+    # Ative somente atrás de proxy reverso confiável (Cloudflare, ngrok, Nginx) que controle X-Forwarded-For.
+    TRUST_PROXY_HEADERS: bool = False
 
     # `NoDecode` evita o parse JSON automático e permite a forma "a,b,c" no .env.
     CORS_ORIGINS: Annotated[list[str], NoDecode] = [

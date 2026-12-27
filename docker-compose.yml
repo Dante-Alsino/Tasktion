@@ -34,6 +34,7 @@ services:
       JWT_SECRET_KEY: ${JWT_SECRET_KEY:-dev-only-insecure-secret-change-me-before-production}
       ENCRYPTION_KEY: ${ENCRYPTION_KEY:-}
       RATE_LIMIT_ENABLED: ${RATE_LIMIT_ENABLED:-true}
+      TRUST_PROXY_HEADERS: ${TRUST_PROXY_HEADERS:-false}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173,http://127.0.0.1:5173}
       ADMIN_EMAILS: ${ADMIN_EMAILS:-}
       IA_PROVIDER: ${IA_PROVIDER:-groq}

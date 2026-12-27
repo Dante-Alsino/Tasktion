@@ -42,6 +42,21 @@ def _escape_like(term: str) -> str:
     return term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
 
+def _ensure_can_mark_completed(task: Task, next_status: TaskStatus | None) -> None:
+    """Impede marcar uma tarefa como 'Concluído' via API enquanto houver subtarefas pendentes."""
+    if next_status != "Concluído" or task.status == "Concluído":
+        return
+    pending_count = sum(1 for sub in (task.subtasks or []) if not sub.completed)
+    if pending_count > 0:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=(
+                f"Conclua os {pending_count} passo(s) pendente(s) antes de marcar "
+                "esta tarefa como Concluído."
+            ),
+        )
+
+
 async def _fetch_owned_task(
     db: AsyncSession,
     *,
@@ -232,7 +247,9 @@ async def reorder_tasks(
     found_tasks = list(
         (
             await db.scalars(
-                select(Task).where(
+                select(Task)
+                .options(selectinload(Task.subtasks))
+                .where(
                     Task.user_id == current_user.id,
                     Task.id.in_(requested_ids),
                 )
@@ -249,6 +266,7 @@ async def reorder_tasks(
     now_utc = datetime.now(UTC)
     for item in payload.items:
         target = tasks_by_id[item.id]
+        _ensure_can_mark_completed(target, item.status)
         target.position = item.position
         if item.status is not None:
             target.status = item.status
@@ -288,6 +306,9 @@ async def update_task(
 ) -> TaskResponse:
     task = await _fetch_owned_task(db, user_id=current_user.id, task_id=task_id)
     updates = payload.model_dump(exclude_unset=True)
+
+    if "status" in updates:
+        _ensure_can_mark_completed(task, updates["status"])
 
     for field_name, value in updates.items():
         if field_name in _NON_NULLABLE_UPDATE_FIELDS and value is None:

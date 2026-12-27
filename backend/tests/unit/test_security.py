@@ -172,3 +172,71 @@ def test_encrypt_and_decrypt_secret_roundtrip_and_legacy_plaintext_compat() -> N
     ) == "gsk_****9a1b"
     assert encrypt_secret("", settings=settings) is None
     assert decrypt_secret(None, settings=settings) is None
+
+
+def test_rate_limiter_proxy_header_trust_and_stale_key_sweep() -> None:
+    from types import SimpleNamespace
+
+    from app.core.rate_limit import SlidingWindowRateLimiter, _extract_client_ip
+
+    fake_req = SimpleNamespace(
+        headers={"x-forwarded-for": "203.0.113.9, 10.0.0.1"},
+        client=SimpleNamespace(host="127.0.0.1"),
+    )
+    assert _extract_client_ip(fake_req, trust_proxy_headers=False) == "127.0.0.1"
+    assert _extract_client_ip(fake_req, trust_proxy_headers=True) == "203.0.113.9"
+
+    limiter = SlidingWindowRateLimiter()
+    limiter._hits["stale:ip"].append(0.0)
+    limiter._sweep_expired(now=1000.0, max_age_seconds=60)
+    assert "stale:ip" not in limiter._hits
+
+
+def test_task_response_earned_xp_uses_awarded_xp_when_present() -> None:
+    from app.schemas.task import TaskResponse
+
+    now = datetime.now(UTC)
+    task_id = uuid.uuid4()
+    resp = TaskResponse.model_validate(
+        {
+            "id": task_id,
+            "display_code": "TSK-001",
+            "title": "Focar",
+            "description": None,
+            "difficulty": "Médio",
+            "status": "Em Andamento",
+            "position": 0,
+            "due_date": None,
+            "tags": [],
+            "created_at": now,
+            "updated_at": now,
+            "subtasks": [
+                {
+                    "id": uuid.uuid4(),
+                    "task_id": task_id,
+                    "text": "Passo com bônus foco",
+                    "xp_reward": 100,
+                    "awarded_xp": 115,
+                    "estimated_minutes": 10,
+                    "completed": True,
+                    "position": 0,
+                    "completed_at": now,
+                    "created_at": now,
+                },
+                {
+                    "id": uuid.uuid4(),
+                    "task_id": task_id,
+                    "text": "Passo pendente",
+                    "xp_reward": 50,
+                    "awarded_xp": None,
+                    "estimated_minutes": 10,
+                    "completed": False,
+                    "position": 1,
+                    "completed_at": None,
+                    "created_at": now,
+                },
+            ],
+        }
+    )
+    assert resp.total_xp == 150
+    assert resp.earned_xp == 115

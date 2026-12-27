@@ -244,7 +244,15 @@ class TaskResponse(BaseModel):
                 (s["xp_reward"] if isinstance(s, dict) else s.xp_reward) for s in subs
             )
             earned_xp = sum(
-                (s["xp_reward"] if isinstance(s, dict) else s.xp_reward)
+                (
+                    s["awarded_xp"]
+                    if isinstance(s, dict) and s.get("awarded_xp") is not None
+                    else s["xp_reward"]
+                    if isinstance(s, dict)
+                    else s.awarded_xp
+                    if getattr(s, "awarded_xp", None) is not None
+                    else s.xp_reward
+                )
                 for s in subs
                 if (s["completed"] if isinstance(s, dict) else s.completed)
             )
@@ -254,7 +262,11 @@ class TaskResponse(BaseModel):
             raw_subs = list(getattr(data, "subtasks", []) or [])
             sorted_subs = sorted(raw_subs, key=lambda s: (s.position, s.created_at))
             total_xp = sum(s.xp_reward for s in sorted_subs)
-            earned_xp = sum(s.xp_reward for s in sorted_subs if s.completed)
+            earned_xp = sum(
+                (s.awarded_xp if getattr(s, "awarded_xp", None) is not None else s.xp_reward)
+                for s in sorted_subs
+                if s.completed
+            )
             return {
                 "id": data.id,
                 "display_code": data.display_code,

@@ -143,3 +143,26 @@ async def test_serve_frontend_dist_serves_spa_assets_and_keeps_api_404(tmp_path)
         missing_api = await client.get("/api/rota-inexistente")
         assert missing_api.status_code == 404
         assert missing_api.json()["detail"] == "Endpoint não encontrado."
+        assert missing_api.headers["x-content-type-options"] == "nosniff"
+        assert missing_api.headers["x-frame-options"] == "DENY"
+        assert missing_api.headers["referrer-policy"] == "strict-origin-when-cross-origin"
+
+
+async def test_production_app_hides_swagger_and_openapi_docs() -> None:
+    from httpx import ASGITransport, AsyncClient
+
+    from app.main import create_app
+
+    prod_app = create_app(
+        make_settings(
+            ENVIRONMENT="production",
+            JWT_SECRET_KEY=STRONG_SECRET,
+            CORS_ORIGINS=["https://tasktion.example.com"],
+        )
+    )
+
+    async with AsyncClient(transport=ASGITransport(app=prod_app), base_url="http://test") as client:
+        for path in ("/docs", "/redoc", "/openapi.json"):
+            res = await client.get(path)
+            assert res.status_code == 404
+            assert res.headers["x-content-type-options"] == "nosniff"

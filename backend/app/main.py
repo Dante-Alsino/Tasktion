@@ -47,7 +47,14 @@ def _mount_frontend_dist(app: FastAPI, dist_dir: Path) -> None:
 
 def create_app(app_settings: Settings | None = None) -> FastAPI:
     settings = app_settings or get_settings()
-    app = FastAPI(title="Tasktion API", lifespan=lifespan)
+    is_prod = settings.ENVIRONMENT == "production"
+    app = FastAPI(
+        title="Tasktion API",
+        lifespan=lifespan,
+        docs_url=None if is_prod else "/docs",
+        redoc_url=None if is_prod else "/redoc",
+        openapi_url=None if is_prod else "/openapi.json",
+    )
 
     app.add_middleware(
         CORSMiddleware,
@@ -56,6 +63,14 @@ def create_app(app_settings: Settings | None = None) -> FastAPI:
         allow_methods=["*"],
         allow_headers=["*"],
     )
+
+    @app.middleware("http")
+    async def _add_security_headers(request: Request, call_next):
+        response = await call_next(request)
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("X-Frame-Options", "DENY")
+        response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+        return response
 
     @app.exception_handler(AIUnavailableError)
     async def _handle_ai_unavailable(_: Request, exc: AIUnavailableError) -> JSONResponse:

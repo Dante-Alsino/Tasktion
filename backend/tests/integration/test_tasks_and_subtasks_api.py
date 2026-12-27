@@ -548,3 +548,52 @@ async def test_concurrent_task_creation_allocates_unique_sequential_display_code
     assert all(res.status_code == 201 for res in responses), [r.text for r in responses]
     codes = {res.json()["display_code"] for res in responses}
     assert codes == {"TSK-001", "TSK-002", "TSK-003", "TSK-004", "TSK-005"}
+
+
+async def test_api_blocks_marking_task_completed_with_pending_subtasks(
+    api_client: AsyncClient,
+    register_user_helper,
+) -> None:
+    """Garante 409 Conflict em PATCH e reorder ao forçar Concluído com passos abertos."""
+    auth = await register_user_helper(email="complete_guard@example.com")
+    headers = auth["headers"]
+
+    created = await api_client.post(
+        "/api/tasks",
+        headers=headers,
+        json={
+            "title": "Tarefa com passos",
+            "subtasks": [{"text": "Passo 1"}, {"text": "Passo 2"}],
+        },
+    )
+    assert created.status_code == 201
+    task_id = created.json()["id"]
+
+    patch_res = await api_client.patch(
+        f"/api/tasks/{task_id}",
+        headers=headers,
+        json={"status": "Concluído"},
+    )
+    assert patch_res.status_code == 409
+
+    reorder_res = await api_client.post(
+        "/api/tasks/reorder",
+        headers=headers,
+        json={"items": [{"id": task_id, "position": 0, "status": "Concluído"}]},
+    )
+    assert reorder_res.status_code == 409
+
+    # Tarefa sem subtarefas pode ser marcada como Concluído normalmente
+    no_sub_task = await api_client.post(
+        "/api/tasks",
+        headers=headers,
+        json={"title": "Tarefa simples sem passos"},
+    )
+    simple_id = no_sub_task.json()["id"]
+    ok_patch = await api_client.patch(
+        f"/api/tasks/{simple_id}",
+        headers=headers,
+        json={"status": "Concluído"},
+    )
+    assert ok_patch.status_code == 200
+    assert ok_patch.json()["status"] == "Concluído"
