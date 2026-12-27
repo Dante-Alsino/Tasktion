@@ -40,6 +40,8 @@ services:
       IA_MODEL: ${IA_MODEL:-openai/gpt-oss-20b}
       IA_API_KEY: ${IA_API_KEY:-}
       OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434/v1}
+      SERVE_FRONTEND_DIST: ${SERVE_FRONTEND_DIST:-false}
+      FRONTEND_DIST_DIR: ${FRONTEND_DIST_DIR:-../frontend/dist}
     extra_hosts:
       # Permite alcançar um Ollama rodando no host também no Linux.
       - "host.docker.internal:host-gateway"

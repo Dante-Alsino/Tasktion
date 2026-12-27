@@ -45,6 +45,10 @@ class Settings(BaseSettings):
     IA_API_KEY: SecretStr | None = None
     OLLAMA_BASE_URL: str = "http://host.docker.internal:11434/v1"
 
+    # Quando ativo (ex.: deploy em servidor único/mobile), o FastAPI serve o build estático do frontend.
+    SERVE_FRONTEND_DIST: bool = False
+    FRONTEND_DIST_DIR: str = "../frontend/dist"
+
     @field_validator("CORS_ORIGINS", mode="before")
     @classmethod
     def _split_cors_origins(cls, value: object) -> object:

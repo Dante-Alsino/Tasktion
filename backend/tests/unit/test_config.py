@@ -108,3 +108,38 @@ def test_all_five_ai_providers_are_accepted(provider: str) -> None:
 def test_unknown_ai_provider_is_rejected() -> None:
     with pytest.raises(ValidationError):
         make_settings(IA_PROVIDER="skynet")
+
+
+async def test_serve_frontend_dist_serves_spa_assets_and_keeps_api_404(tmp_path) -> None:
+    from httpx import ASGITransport, AsyncClient
+
+    from app.main import create_app
+
+    dist_dir = tmp_path / "dist"
+    dist_dir.mkdir()
+    (dist_dir / "index.html").write_text("<html><body>Tasktion SPA</body></html>", encoding="utf-8")
+    (dist_dir / "manifest.webmanifest").write_text('{"name":"Tasktion"}', encoding="utf-8")
+
+    spa_app = create_app(
+        make_settings(
+            SERVE_FRONTEND_DIST=True,
+            FRONTEND_DIST_DIR=str(dist_dir),
+        )
+    )
+
+    async with AsyncClient(transport=ASGITransport(app=spa_app), base_url="http://test") as client:
+        root_res = await client.get("/")
+        assert root_res.status_code == 200
+        assert "Tasktion SPA" in root_res.text
+
+        spa_route = await client.get("/foco")
+        assert spa_route.status_code == 200
+        assert "Tasktion SPA" in spa_route.text
+
+        asset_res = await client.get("/manifest.webmanifest")
+        assert asset_res.status_code == 200
+        assert '"Tasktion"' in asset_res.text
+
+        missing_api = await client.get("/api/rota-inexistente")
+        assert missing_api.status_code == 404
+        assert missing_api.json()["detail"] == "Endpoint não encontrado."

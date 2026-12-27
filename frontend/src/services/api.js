@@ -92,12 +92,20 @@ function buildUrl(path, params) {
   return query ? `${fullBase}?${query}` : fullBase;
 }
 
+function isNgrokUrl(url) {
+  return /\.ngrok(?:-free)?\.(?:app|io)\b/i.test(String(url || ''));
+}
+
 export async function apiRequest(
   path,
   { method = 'GET', body, headers = {}, params, auth = true, signal } = {}
 ) {
   const url = buildUrl(path, params);
   const requestHeaders = { ...headers };
+
+  if (isNgrokUrl(url) && !requestHeaders['ngrok-skip-browser-warning']) {
+    requestHeaders['ngrok-skip-browser-warning'] = 'true';
+  }
 
   if (auth) {
     const token = getStoredToken();
