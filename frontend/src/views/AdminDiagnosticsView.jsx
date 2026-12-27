@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
+import AdminUsersModal from '../components/admin/AdminUsersModal';
+import { useAuth } from '../contexts/AuthContext';
 import { useToast } from '../contexts/ToastContext';
 import api from '../services/api';
 
@@ -35,10 +37,12 @@ function StatusBadge({ status }) {
 }
 
 export default function AdminDiagnosticsView() {
+  const { user } = useAuth();
   const toast = useToast();
 
   const [overview, setOverview] = useState(null);
   const [loadingOverview, setLoadingOverview] = useState(true);
+  const [isUsersModalOpen, setIsUsersModalOpen] = useState(false);
 
   const [includeAiPing, setIncludeAiPing] = useState(false);
   const [runningSelfCheck, setRunningSelfCheck] = useState(false);
@@ -218,18 +222,28 @@ export default function AdminDiagnosticsView() {
           </p>
         </div>
 
-        <div className="bg-surface-container-low border border-outline-variant/30 rounded-2xl p-space-base">
-          <span className="font-label-sm text-label-sm uppercase tracking-wider text-outline">
-            Volume no Banco Real
-          </span>
-          <p className="font-headline-sm text-headline-sm text-on-surface mt-1">
-            {overview ? `${overview.counts.tasks} tarefas` : '—'}
-          </p>
-          <p className="font-code-sm text-code-sm text-on-surface-variant mt-0.5">
-            {overview
-              ? `${overview.counts.subtasks} passos • ${overview.counts.users} conta(s)`
-              : '—'}
-          </p>
+        <div className="bg-surface-container-low border border-outline-variant/30 rounded-2xl p-space-base flex flex-col justify-between gap-space-xs">
+          <div>
+            <span className="font-label-sm text-label-sm uppercase tracking-wider text-outline">
+              Volume no Banco Real
+            </span>
+            <p className="font-headline-sm text-headline-sm text-on-surface mt-1">
+              {overview ? `${overview.counts.tasks} tarefas` : '—'}
+            </p>
+            <p className="font-code-sm text-code-sm text-on-surface-variant mt-0.5">
+              {overview
+                ? `${overview.counts.subtasks} passos • ${overview.counts.users} conta(s)`
+                : '—'}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setIsUsersModalOpen(true)}
+            className="self-start inline-flex items-center gap-1 px-space-sm py-1 rounded-lg bg-surface-container-high hover:bg-primary hover:text-on-primary text-on-surface font-label-sm text-label-sm transition-colors"
+          >
+            <span className="material-symbols-outlined text-[15px]">group</span>
+            <span>Gerenciar Contas</span>
+          </button>
         </div>
       </div>
 
@@ -466,6 +480,13 @@ export default function AdminDiagnosticsView() {
           </div>
         )}
       </div>
+      {isUsersModalOpen && (
+        <AdminUsersModal
+          currentUserId={user?.id}
+          onClose={() => setIsUsersModalOpen(false)}
+          onUsersChanged={refreshOverview}
+        />
+      )}
     </section>
   );
 }

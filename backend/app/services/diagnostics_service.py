@@ -20,6 +20,7 @@ from app.core.security import (
     create_access_token,
     decode_access_token,
     hash_password,
+    is_admin_email,
     mask_api_key,
     verify_password,
 )
@@ -27,6 +28,9 @@ from app.models.gamification import UserBadge
 from app.models.task import Subtask, Task
 from app.models.user import User, UserSettings
 from app.schemas.admin import (
+    AdminResetPasswordResponse,
+    AdminUserDeleteResponse,
+    AdminUserSummary,
     DiagnosticCheckItem,
     EnvironmentOverviewResponse,
     PytestSuiteScope,
@@ -533,3 +537,95 @@ async def run_pytest_suite(scope: PytestSuiteScope) -> RunPytestResponse:
                 tests=outcomes,
                 output_tail=output_tail,
             )
+
+
+async def list_registered_users(db: AsyncSession) -> list[AdminUserSummary]:
+    """Lista contas cadastradas com provedor de IA e contagem de tarefas (sem expor segredos)."""
+    cfg = get_settings()
+    stmt = (
+        select(User, UserSettings, func.count(Task.id))
+        .outerjoin(UserSettings, UserSettings.user_id == User.id)
+        .outerjoin(Task, Task.user_id == User.id)
+        .group_by(User.id, UserSettings.user_id)
+        .order_by(User.created_at.desc())
+    )
+    rows = (await db.execute(stmt)).all()
+
+    items: list[AdminUserSummary] = []
+    for user, user_settings, tasks_count in rows:
+        level_state = compute_level_state(max(0, int(user.total_xp)))
+        provider = user_settings.ai_provider if user_settings is not None else cfg.IA_PROVIDER
+        model = user_settings.ai_model if user_settings is not None else cfg.IA_MODEL
+        has_key = bool(
+            user_settings is not None
+            and isinstance(user_settings.custom_api_key, str)
+            and user_settings.custom_api_key.strip()
+        )
+        items.append(
+            AdminUserSummary(
+                id=user.id,
+                name=user.name,
+                email=user.email,
+                is_admin=is_admin_email(user.email, settings=cfg),
+                level=level_state.level,
+                total_xp=user.total_xp,
+                tasks_count=int(tasks_count or 0),
+                ai_provider=provider,
+                ai_model=model,
+                has_custom_api_key=has_key,
+                created_at=user.created_at,
+            )
+        )
+    return items
+
+
+async def reset_user_password(
+    db: AsyncSession,
+    *,
+    target_user_id: uuid.UUID,
+    new_password: str,
+) -> AdminResetPasswordResponse:
+    """Redefine a senha de uma conta cadastrada gravando o novo hash Argon2id."""
+    user = await db.get(User, target_user_id)
+    if user is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Conta não encontrada.",
+        )
+
+    user.password_hash = hash_password(new_password)
+    await db.commit()
+    return AdminResetPasswordResponse(
+        user_id=user.id,
+        email=user.email,
+        detail=f"Senha da conta '{user.email}' redefinida com sucesso.",
+    )
+
+
+async def delete_user_account(
+    db: AsyncSession,
+    *,
+    target_user_id: uuid.UUID,
+    admin_user: User,
+) -> AdminUserDeleteResponse:
+    """Exclui uma conta (e todos os dados vinculados via CASCADE), bloqueando autoexclusão."""
+    if target_user_id == admin_user.id:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Você não pode apagar sua própria conta de administrador enquanto estiver logado.",
+        )
+
+    user = await db.get(User, target_user_id)
+    if user is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Conta não encontrada.",
+        )
+
+    deleted_email = user.email
+    await db.delete(user)
+    await db.commit()
+    return AdminUserDeleteResponse(
+        deleted_user_id=target_user_id,
+        deleted_email=deleted_email,
+    )

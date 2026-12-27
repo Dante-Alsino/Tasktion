@@ -1,5 +1,6 @@
 """Schemas Pydantic v2 do Painel Admin de Diagnóstico & Execução de Testes."""
 
+import uuid
 from datetime import datetime
 from typing import Literal
 
@@ -93,3 +94,36 @@ class RunPytestResponse(BaseModel):
     skipped: int
     tests: list[TestCaseOutcome] = Field(default_factory=list)
     output_tail: str = ""
+
+
+class AdminUserSummary(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    name: str
+    email: str
+    is_admin: bool
+    level: int
+    total_xp: int
+    tasks_count: int
+    ai_provider: str
+    ai_model: str
+    has_custom_api_key: bool
+    created_at: datetime
+
+
+class AdminResetPasswordRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    new_password: str = Field(min_length=8, max_length=128)
+
+
+class AdminResetPasswordResponse(BaseModel):
+    user_id: uuid.UUID
+    email: str
+    detail: str
+
+
+class AdminUserDeleteResponse(BaseModel):
+    deleted_user_id: uuid.UUID
+    deleted_email: str

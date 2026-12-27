@@ -38,6 +38,7 @@ async def test_non_admin_cannot_spoof_by_name_and_receives_403_on_all_admin_rout
         ("GET", "/api/admin/diagnostics/overview"),
         ("POST", "/api/admin/diagnostics/self-check"),
         ("POST", "/api/admin/diagnostics/run-tests"),
+        ("GET", "/api/admin/users"),
     ):
         res = await api_client.request(method, path, headers=impostor["headers"])
         assert res.status_code == 403, f"Esperava 403 em {method} {path}, obteve {res.status_code}"
@@ -139,3 +140,86 @@ async def test_admin_run_tests_handles_concurrent_lock_409_and_unavailable_runne
     )
     assert unavail_res.status_code == 200
     assert unavail_res.json()["status"] == "unavailable"
+
+
+async def test_admin_users_list_reset_password_and_delete_cascade(
+    api_client: AsyncClient,
+    register_user_helper,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _configure_admin_emails(monkeypatch, ["dante.manager@example.com"])
+    dante = await register_user_helper(name="Dante Admin", email="dante.manager@example.com")
+    bob = await register_user_helper(
+        name="Bob Silva",
+        email="bob.silva@example.com",
+        password="SenhaAntiga123!",
+    )
+
+    # Bob configura Gemini + chave própria e cria uma tarefa
+    bob_key = "AIzaSyBobSecretKey123456789"
+    patch_bob = await api_client.patch(
+        "/api/user/settings",
+        headers=bob["headers"],
+        json={
+            "ai_provider": "gemini",
+            "ai_model": "gemini-2.5-flash",
+            "custom_api_key": bob_key,
+        },
+    )
+    assert patch_bob.status_code == 200
+
+    bob_task = await api_client.post(
+        "/api/tasks",
+        headers=bob["headers"],
+        json={"title": "Tarefa do Bob"},
+    )
+    assert bob_task.status_code == 201
+
+    # 1. Listagem de contas pelo admin: mostra nome, email, provedor e zero segredos
+    list_res = await api_client.get("/api/admin/users", headers=dante["headers"])
+    assert list_res.status_code == 200, list_res.text
+    assert bob_key not in list_res.text
+    assert "password_hash" not in list_res.text
+    by_email = {item["email"]: item for item in list_res.json()}
+    assert set(by_email.keys()) == {"dante.manager@example.com", "bob.silva@example.com"}
+    assert by_email["bob.silva@example.com"]["ai_provider"] == "gemini"
+    assert by_email["bob.silva@example.com"]["ai_model"] == "gemini-2.5-flash"
+    assert by_email["bob.silva@example.com"]["has_custom_api_key"] is True
+    assert by_email["bob.silva@example.com"]["tasks_count"] == 1
+
+    # 2. Reset de senha pelo admin
+    bob_id = bob["user"]["id"]
+    reset_res = await api_client.post(
+        f"/api/admin/users/{bob_id}/reset-password",
+        headers=dante["headers"],
+        json={"new_password": "NovaSenhaForte456!"},
+    )
+    assert reset_res.status_code == 200, reset_res.text
+
+    old_login = await api_client.post(
+        "/api/auth/login",
+        json={"email": "bob.silva@example.com", "password": "SenhaAntiga123!"},
+    )
+    assert old_login.status_code == 401
+    new_login = await api_client.post(
+        "/api/auth/login",
+        json={"email": "bob.silva@example.com", "password": "NovaSenhaForte456!"},
+    )
+    assert new_login.status_code == 200
+
+    # 3. Bloqueio de autoexclusão do admin logado
+    self_del = await api_client.delete(
+        f"/api/admin/users/{dante['user']['id']}",
+        headers=dante["headers"],
+    )
+    assert self_del.status_code == 400
+
+    # 4. Exclusão da conta do Bob e cascata de tarefas
+    del_bob = await api_client.delete(f"/api/admin/users/{bob_id}", headers=dante["headers"])
+    assert del_bob.status_code == 200
+    assert del_bob.json()["deleted_email"] == "bob.silva@example.com"
+
+    ov_after = await api_client.get("/api/admin/diagnostics/overview", headers=dante["headers"])
+    assert ov_after.status_code == 200
+    assert ov_after.json()["counts"]["users"] == 1
+    assert ov_after.json()["counts"]["tasks"] == 0
