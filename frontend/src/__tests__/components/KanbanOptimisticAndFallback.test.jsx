@@ -297,15 +297,18 @@ describe('Kanban Optimistic UI with rollback, 503 ManualTaskModal fallback, Filt
     expect(screen.queryByText('Estudar Tailwind CSS')).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Limpar filtros' }));
 
-    // 5. Exclusão com Toast "Desfazer" restaura o card sem efetivar DELETE no backend
+    // 5. Exclusão com Toast "Desfazer" decrementa totalTasksToDoToday (0 de 2 -> 0 de 1) e restaura (0 de 2) sem DELETE
+    expect(screen.getByText('0 de 2 tarefas')).toBeInTheDocument();
     const card1 = screen.getByTestId('task-card-TSK-001');
     await user.click(within(card1).getByRole('button', { name: 'Excluir Tarefa' }));
 
     expect(screen.queryByText('Refatorar API FastAPI')).not.toBeInTheDocument();
+    expect(screen.getByText('0 de 1 tarefas')).toBeInTheDocument();
     const undoBtn = await screen.findByRole('button', { name: 'Desfazer' });
     await user.click(undoBtn);
 
     expect(await screen.findByText('Refatorar API FastAPI')).toBeInTheDocument();
+    expect(screen.getByText('0 de 2 tarefas')).toBeInTheDocument();
     expect(deleteCalls).toHaveLength(0);
   });
 });

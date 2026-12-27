@@ -1,6 +1,6 @@
 """Testes unitários da matemática determinística de XP, níveis, streak, status pai e badges."""
 
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 from types import SimpleNamespace
 
 import pytest
@@ -11,6 +11,7 @@ from app.services.gamification_service import (
     compute_level_state,
     compute_parent_task_status,
     compute_streak_transition,
+    current_activity_date_in_timezone,
     evaluate_eligible_badge_codes,
 )
 
@@ -178,3 +179,19 @@ def test_evaluate_eligible_badge_codes_is_idempotent() -> None:
         already_unlocked=set(first),
     )
     assert repeated == []
+
+
+def test_current_activity_date_in_timezone_respects_user_midnight_boundary() -> None:
+    # 2026-12-28 01:30 UTC corresponde a 2026-12-27 22:30 em America/Sao_Paulo (UTC-3)
+    late_night_brt_in_utc = datetime(2026, 12, 28, 1, 30, tzinfo=UTC)
+
+    assert current_activity_date_in_timezone("America/Sao_Paulo", now_utc=late_night_brt_in_utc) == date(
+        2026, 12, 27
+    )
+    assert current_activity_date_in_timezone("UTC", now_utc=late_night_brt_in_utc) == date(
+        2026, 12, 28
+    )
+    # Fuso inválido faz fallback seguro para America/Sao_Paulo
+    assert current_activity_date_in_timezone("Mars/Olympus", now_utc=late_night_brt_in_utc) == date(
+        2026, 12, 27
+    )

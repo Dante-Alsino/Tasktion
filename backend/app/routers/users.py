@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
 from app.core.database import get_db
-from app.core.security import get_current_user, mask_api_key
+from app.core.security import encrypt_secret, get_current_user, mask_api_key
 from app.models.user import User, UserSettings
 from app.schemas.gamification import UserAnalyticsResponse, UserStatsResponse
 from app.schemas.user import UserSettingsResponse, UserSettingsUpdate
@@ -76,7 +76,7 @@ async def update_user_settings(
         else:
             cleaned_key = raw_key.strip()
             if cleaned_key != mask_api_key(user_settings.custom_api_key):
-                user_settings.custom_api_key = cleaned_key
+                user_settings.custom_api_key = encrypt_secret(cleaned_key)
 
     for field_name, value in updates.items():
         if value is None:

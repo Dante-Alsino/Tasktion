@@ -30,6 +30,10 @@ class Settings(BaseSettings):
     JWT_SECRET_KEY: str = INSECURE_DEV_JWT_SECRET
     JWT_ALGORITHM: str = "HS256"
     JWT_EXPIRE_MINUTES: int = 60 * 24 * 7
+    # Chave dedicada para cifrar segredos em repouso (ex.: custom_api_key). Se omitida, deriva de JWT_SECRET_KEY.
+    ENCRYPTION_KEY: SecretStr | None = None
+    # Rate limiting em memória nas rotas sensíveis (/api/auth/* e /api/ai/*).
+    RATE_LIMIT_ENABLED: bool = True
 
     # --- CORS ---
     # `NoDecode` evita o parse JSON automático e permite a forma "a,b,c" no .env.
@@ -64,7 +68,7 @@ class Settings(BaseSettings):
             return [str(email).strip().lower() for email in value if str(email).strip()]
         return []
 
-    @field_validator("IA_API_KEY", mode="before")
+    @field_validator("IA_API_KEY", "ENCRYPTION_KEY", mode="before")
     @classmethod
     def _empty_api_key_is_none(cls, value: object) -> object:
         # docker compose repassa variáveis não definidas como string vazia.

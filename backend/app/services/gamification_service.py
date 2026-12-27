@@ -5,6 +5,7 @@ from collections.abc import Sequence, Set as AbstractSet
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -24,6 +25,7 @@ from app.schemas.task import QUICK_WIN_MAX_MINUTES, TaskStatus
 BASE_REQUIRED_XP = 150
 LEVEL_GROWTH_FACTOR = 1.5
 FOCUS_XP_BONUS_RATE = 0.15
+DEFAULT_TIMEZONE = "America/Sao_Paulo"
 
 
 @dataclass(frozen=True, slots=True)
@@ -121,9 +123,42 @@ BADGE_CATALOG: tuple[BadgeSpec, ...] = (
 BADGE_BY_CODE: dict[str, BadgeSpec] = {spec.code: spec for spec in BADGE_CATALOG}
 
 
+def current_activity_date_in_timezone(
+    timezone_name: str | None = None,
+    *,
+    now_utc: datetime | None = None,
+) -> date:
+    """Converte o instante UTC para a data local do fuso IANA do usuário (padrão America/Sao_Paulo)."""
+    tz_key = (timezone_name or DEFAULT_TIMEZONE).strip() or DEFAULT_TIMEZONE
+    try:
+        tz = ZoneInfo(tz_key)
+    except (ZoneInfoNotFoundError, KeyError, ValueError):
+        tz = ZoneInfo(DEFAULT_TIMEZONE)
+    instant = now_utc if now_utc is not None else datetime.now(UTC)
+    if instant.tzinfo is None:
+        instant = instant.replace(tzinfo=UTC)
+    return instant.astimezone(tz).date()
+
+
 def current_activity_date() -> date:
-    """Data UTC corrente (isolada para permitir simulação determinística de dias nos testes)."""
-    return datetime.now(UTC).date()
+    """Data local padrão (isolada para permitir simulação determinística de dias nos testes)."""
+    return current_activity_date_in_timezone(DEFAULT_TIMEZONE)
+
+
+_DEFAULT_CURRENT_ACTIVITY_DATE = current_activity_date
+
+
+async def resolve_user_activity_date(db: AsyncSession, user_id: uuid.UUID) -> date:
+    """Resolve a data corrente considerando o fuso horário configurado pelo usuário.
+
+    Mantém compatibilidade com testes que sobrescrevem `current_activity_date` via monkeypatch.
+    """
+    if current_activity_date is not _DEFAULT_CURRENT_ACTIVITY_DATE:
+        return current_activity_date()
+    tz_name = await db.scalar(
+        select(UserSettings.timezone).where(UserSettings.user_id == user_id)
+    )
+    return current_activity_date_in_timezone(tz_name)
 
 
 def apply_xp_delta(current_total_xp: int, delta: int) -> int:
@@ -293,7 +328,7 @@ async def record_subtask_toggle(
     activity_date: date | None = None,
 ) -> GamificationToggleOutcome:
     """Aplica ganho/estorno de XP, streak, status da tarefa pai, log diário e badges na sessão atual."""
-    today = activity_date or current_activity_date()
+    today = activity_date or await resolve_user_activity_date(db, user.id)
     prev_level = compute_level_state(user.total_xp).level
 
     if subtask.completed == new_completed:
@@ -402,7 +437,7 @@ async def revert_deleted_subtask_and_recompute_parent(
     task.status = compute_parent_task_status(remaining_subtasks)
 
     if subtask.completed:
-        today = activity_date or current_activity_date()
+        today = activity_date or await resolve_user_activity_date(db, user.id)
         reverted_xp = subtask.awarded_xp if subtask.awarded_xp is not None else subtask.xp_reward
         user.total_xp = apply_xp_delta(user.total_xp, -reverted_xp)
         log = await get_or_create_daily_log(db, user.id, today)
@@ -419,7 +454,7 @@ async def build_user_stats(
     activity_date: date | None = None,
 ) -> UserStatsResponse:
     """Monta o resumo completo de gamificação do usuário autenticado na data informada."""
-    today = activity_date or current_activity_date()
+    today = activity_date or await resolve_user_activity_date(db, user.id)
     level_state = compute_level_state(user.total_xp)
 
     log = await db.scalar(
@@ -467,7 +502,7 @@ async def build_user_analytics(
     activity_date: date | None = None,
 ) -> UserAnalyticsResponse:
     """Constrói o painel analítico (séries densas de 7/30 dias, metas e catálogo de badges)."""
-    today = activity_date or current_activity_date()
+    today = activity_date or await resolve_user_activity_date(db, user.id)
     start_day = today - timedelta(days=days - 1)
 
     user_stats = await build_user_stats(db, user, activity_date=today)

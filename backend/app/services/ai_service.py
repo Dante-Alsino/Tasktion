@@ -16,6 +16,7 @@ import httpx
 from pydantic import ValidationError
 
 from app.core.config import Settings, get_settings
+from app.core.security import decrypt_secret
 from app.models.user import UserSettings
 from app.schemas.ai import (
     AIBreakdownSuccessPayload,
@@ -162,7 +163,8 @@ def resolve_ai_runtime_config(
         and user_settings.custom_api_key.strip()
         and (override_provider is None or override_provider == user_settings.ai_provider)
     ):
-        api_key = user_settings.custom_api_key.strip()
+        decrypted = decrypt_secret(user_settings.custom_api_key)
+        api_key = decrypted.strip() if decrypted else None
     elif (
         provider == cfg.IA_PROVIDER
         and cfg.IA_API_KEY is not None

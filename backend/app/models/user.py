@@ -85,5 +85,8 @@ class UserSettings(Base):
     daily_tasks_goal: Mapped[int] = mapped_column(Integer, default=3, server_default="3")
     pomodoro_minutes: Mapped[int] = mapped_column(Integer, default=25, server_default="25")
     theme: Mapped[str] = mapped_column(String(10), default="dark", server_default="dark")
+    timezone: Mapped[str] = mapped_column(
+        String(64), default="America/Sao_Paulo", server_default="America/Sao_Paulo"
+    )
 
     user: Mapped[User] = relationship(back_populates="settings")

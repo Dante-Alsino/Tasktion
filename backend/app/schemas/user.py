@@ -3,6 +3,7 @@
 import uuid
 from datetime import date, datetime
 from typing import Any, Literal
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
@@ -85,6 +86,7 @@ class UserSettingsResponse(BaseModel):
     daily_tasks_goal: int
     pomodoro_minutes: int
     theme: ThemeMode
+    timezone: str = "America/Sao_Paulo"
 
     @model_validator(mode="before")
     @classmethod
@@ -99,6 +101,7 @@ class UserSettingsResponse(BaseModel):
                 **data,
                 "has_custom_api_key": has_key,
                 "custom_api_key": mask_api_key(raw_key),
+                "timezone": data.get("timezone") or "America/Sao_Paulo",
             }
 
         if hasattr(data, "ai_provider"):
@@ -113,6 +116,7 @@ class UserSettingsResponse(BaseModel):
                 "daily_tasks_goal": data.daily_tasks_goal,
                 "pomodoro_minutes": data.pomodoro_minutes,
                 "theme": data.theme,
+                "timezone": getattr(data, "timezone", None) or "America/Sao_Paulo",
             }
         return data
 
@@ -133,6 +137,7 @@ class UserSettingsUpdate(BaseModel):
     daily_tasks_goal: int | None = Field(default=None, gt=0, le=1_000)
     pomodoro_minutes: int | None = Field(default=None, ge=1, le=180)
     theme: ThemeMode | None = None
+    timezone: str | None = Field(default=None, min_length=1, max_length=64)
 
     @field_validator("ai_model")
     @classmethod
@@ -142,4 +147,20 @@ class UserSettingsUpdate(BaseModel):
         cleaned = value.strip()
         if not cleaned:
             raise ValueError("ai_model não pode ser vazio.")
+        return cleaned
+
+    @field_validator("timezone")
+    @classmethod
+    def _validate_timezone(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("timezone não pode ser vazio.")
+        try:
+            ZoneInfo(cleaned)
+        except (ZoneInfoNotFoundError, KeyError, ValueError) as exc:
+            raise ValueError(
+                f"Fuso horário IANA inválido: '{cleaned}'. Exemplo válido: 'America/Sao_Paulo'."
+            ) from exc
         return cleaned

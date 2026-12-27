@@ -577,23 +577,45 @@ export default function useTasks({ initialUser = null, onLevelUp = null } = {}) 
         return;
       }
       const removedTask = tasks[index];
+      const countsAsActiveToday = removedTask.status !== 'Concluído';
 
-      // Remove imediatamente da interface
+      // Remove imediatamente da interface e sincroniza contador da barra de gamificação
       setTasks((prev) => prev.filter((t) => t.id !== taskId));
+      if (countsAsActiveToday) {
+        setUserStats((prev) => ({
+          ...prev,
+          totalTasksToDoToday: Math.max(0, prev.totalTasksToDoToday - 1),
+        }));
+      }
+
+      let isRestored = false;
+      const restoreRemovedTask = () => {
+        if (isRestored) {
+          return;
+        }
+        isRestored = true;
+        setTasks((prev) => {
+          if (prev.some((t) => t.id === taskId)) {
+            return prev;
+          }
+          const copy = [...prev];
+          copy.splice(Math.min(index, copy.length), 0, removedTask);
+          return copy;
+        });
+        if (countsAsActiveToday) {
+          setUserStats((prev) => ({
+            ...prev,
+            totalTasksToDoToday: prev.totalTasksToDoToday + 1,
+          }));
+        }
+      };
 
       const commitDelete = async () => {
         pendingDeletesRef.current.delete(taskId);
         try {
           await api.delete(`/tasks/${taskId}`);
         } catch (err) {
-          setTasks((prev) => {
-            if (prev.some((t) => t.id === taskId)) {
-              return prev;
-            }
-            const copy = [...prev];
-            copy.splice(Math.min(index, copy.length), 0, removedTask);
-            return copy;
-          });
+          restoreRemovedTask();
           toast.error(err?.detail || 'Não foi possível excluir a tarefa no servidor.');
         }
       };
@@ -610,14 +632,7 @@ export default function useTasks({ initialUser = null, onLevelUp = null } = {}) 
             clearTimeout(entry.timer);
             pendingDeletesRef.current.delete(taskId);
           }
-          setTasks((prev) => {
-            if (prev.some((t) => t.id === taskId)) {
-              return prev;
-            }
-            const copy = [...prev];
-            copy.splice(Math.min(index, copy.length), 0, removedTask);
-            return copy;
-          });
+          restoreRemovedTask();
           toast.success('Tarefa restaurada!');
         },
       });

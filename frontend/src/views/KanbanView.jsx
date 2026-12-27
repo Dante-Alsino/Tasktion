@@ -9,6 +9,7 @@ import {
 import { arrayMove, sortableKeyboardCoordinates } from '@dnd-kit/sortable';
 import FilterBar from '../components/kanban/FilterBar';
 import KanbanColumn from '../components/kanban/KanbanColumn';
+import { useToast } from '../contexts/ToastContext';
 
 const COLUMNS = [
   { status: 'A Fazer', title: 'A Fazer', accentType: 'default' },
@@ -38,6 +39,7 @@ export default function KanbanView({
   onStartFocus,
   onOpenNewManualTask,
 }) {
+  const toast = useToast();
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
@@ -76,6 +78,18 @@ export default function KanbanView({
 
     if (draggedId === overTaskId && targetStatus === draggedTask.status) {
       return;
+    }
+
+    if (targetStatus === 'Concluído' && draggedTask.status !== 'Concluído') {
+      const pendingSubtasksCount = (draggedTask.subtasks || []).filter(
+        (sub) => !sub.completed
+      ).length;
+      if (pendingSubtasksCount > 0) {
+        toast.warning(
+          `Conclua os ${pendingSubtasksCount} passo(s) pendente(s) deste card para movê-lo a Concluído e contabilizar XP e ofensiva corretamente.`
+        );
+        return;
+      }
     }
 
     let nextTasks = [...tasks];
