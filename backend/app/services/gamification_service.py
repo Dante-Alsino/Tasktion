@@ -314,6 +314,7 @@ async def record_subtask_toggle(
     newly_unlocked: list[UnlockedBadgeResponse] = []
 
     if new_completed:
+        subtask.awarded_xp = reward
         user.total_xp = apply_xp_delta(user.total_xp, reward)
         log.xp_earned += reward
         log.subtasks_completed += 1
@@ -369,8 +370,10 @@ async def record_subtask_toggle(
                 )
             )
     else:
-        user.total_xp = apply_xp_delta(user.total_xp, -reward)
-        log.xp_earned -= reward
+        reverted_xp = subtask.awarded_xp if subtask.awarded_xp is not None else reward
+        subtask.awarded_xp = None
+        user.total_xp = apply_xp_delta(user.total_xp, -reverted_xp)
+        log.xp_earned -= reverted_xp
         log.subtasks_completed -= 1
         if prev_task_status == "Concluído" and task.status != "Concluído":
             log.tasks_completed -= 1
@@ -400,9 +403,10 @@ async def revert_deleted_subtask_and_recompute_parent(
 
     if subtask.completed:
         today = activity_date or current_activity_date()
-        user.total_xp = apply_xp_delta(user.total_xp, -subtask.xp_reward)
+        reverted_xp = subtask.awarded_xp if subtask.awarded_xp is not None else subtask.xp_reward
+        user.total_xp = apply_xp_delta(user.total_xp, -reverted_xp)
         log = await get_or_create_daily_log(db, user.id, today)
-        log.xp_earned -= subtask.xp_reward
+        log.xp_earned -= reverted_xp
         log.subtasks_completed -= 1
         if prev_task_status == "Concluído" and task.status != "Concluído":
             log.tasks_completed -= 1

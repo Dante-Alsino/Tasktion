@@ -146,13 +146,25 @@ def resolve_ai_runtime_config(
     base_url = (spec.base_url or cfg.OLLAMA_BASE_URL).rstrip("/")
     chat_url = f"{base_url}/chat/completions"
 
-    # Resolução de chave: override explícito (não mascarado) > custom_api_key do usuário > IA_API_KEY do .env
+    # Resolução de chave com isolamento por provedor:
+    # 1) override explícito (não mascarado)
+    # 2) custom_api_key do usuário (apenas se pertencer ao provedor efetivo)
+    # 3) IA_API_KEY global do .env (apenas se o provedor efetivo for igual ao IA_PROVIDER do servidor)
     api_key: str | None = None
     if override_api_key and override_api_key.strip() and "****" not in override_api_key:
         api_key = override_api_key.strip()
-    elif user_settings is not None and user_settings.custom_api_key and user_settings.custom_api_key.strip():
+    elif (
+        user_settings is not None
+        and user_settings.custom_api_key
+        and user_settings.custom_api_key.strip()
+        and (override_provider is None or override_provider == user_settings.ai_provider)
+    ):
         api_key = user_settings.custom_api_key.strip()
-    elif cfg.IA_API_KEY is not None and cfg.IA_API_KEY.get_secret_value().strip():
+    elif (
+        provider == cfg.IA_PROVIDER
+        and cfg.IA_API_KEY is not None
+        and cfg.IA_API_KEY.get_secret_value().strip()
+    ):
         api_key = cfg.IA_API_KEY.get_secret_value().strip()
 
     if spec.requires_api_key and not api_key:
@@ -337,15 +349,17 @@ async def _post_chat_completion(
     *,
     temperature: float = 0.3,
     max_tokens: int | None = None,
+    require_json: bool = True,
     timeout_seconds: float = AI_TIMEOUT_SECONDS,
     transport: httpx.AsyncBaseTransport | None = None,
 ) -> dict[str, Any]:
     payload: dict[str, Any] = {
         "model": runtime.model,
         "messages": messages,
-        "response_format": {"type": "json_object"},
         "temperature": temperature,
     }
+    if require_json:
+        payload["response_format"] = {"type": "json_object"}
     if max_tokens is not None:
         payload["max_tokens"] = max_tokens
 
@@ -374,17 +388,34 @@ async def _post_chat_completion(
             f"Limite de requisições excedido no provedor '{runtime.provider}' (HTTP 429)."
         )
     if response.status_code >= 400:
+        provider_msg = ""
+        try:
+            err_body = response.json()
+            raw_msg = err_body.get("error", {}).get("message") if isinstance(err_body, dict) else None
+            if isinstance(raw_msg, str) and raw_msg.strip():
+                provider_msg = f": {raw_msg.strip()[:180]}"
+        except ValueError:
+            pass
         raise AIUnavailableError(
-            f"O provedor '{runtime.provider}' respondeu com erro HTTP {response.status_code}."
+            f"O provedor '{runtime.provider}' respondeu com erro HTTP {response.status_code}{provider_msg}."
         )
 
     try:
         envelope = response.json()
-        content = envelope["choices"][0]["message"]["content"]
-    except (ValueError, KeyError, IndexError, TypeError) as exc:
+        message = envelope["choices"][0]["message"]
+        content = message.get("content")
+    except (ValueError, KeyError, IndexError, TypeError, AttributeError) as exc:
         raise AIUnavailableError(
             f"Formato de envelope inesperado retornado pelo provedor '{runtime.provider}'."
         ) from exc
+
+    if not require_json:
+        reasoning = message.get("reasoning") if isinstance(message, dict) else None
+        if (isinstance(content, str) and content.strip()) or (
+            isinstance(reasoning, str) and reasoning.strip()
+        ):
+            return {"ok": True}
+        raise AIUnavailableError("O provedor de IA retornou uma resposta vazia.")
 
     return _extract_json_dict(content)
 
@@ -475,7 +506,7 @@ async def test_ai_connection(
         override_api_key=override_api_key,
     )
     ping_messages = [
-        {"role": "system", "content": 'Responda apenas com o objeto JSON {"ok": true}.'},
+        {"role": "system", "content": "Responda apenas com OK."},
         {"role": "user", "content": "ping"},
     ]
     start = time.perf_counter()
@@ -483,8 +514,9 @@ async def test_ai_connection(
         runtime,
         ping_messages,
         temperature=0.0,
-        max_tokens=32,
-        timeout_seconds=AI_PING_TIMEOUT_SECONDS,
+        max_tokens=None,
+        require_json=False,
+        timeout_seconds=AI_TIMEOUT_SECONDS,
         transport=transport,
     )
     latency_ms = max(1, round((time.perf_counter() - start) * 1000))

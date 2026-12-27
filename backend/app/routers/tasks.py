@@ -22,6 +22,7 @@ from app.schemas.task import (
     TaskStatus,
     TaskUpdate,
 )
+from app.services.task_service import allocate_next_task_display_code
 
 router = APIRouter(prefix="/api/tasks", tags=["tasks"])
 
@@ -124,8 +125,7 @@ async def create_task(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> TaskResponse:
-    current_user.task_seq_counter += 1
-    display_code = f"TSK-{current_user.task_seq_counter:03d}"
+    display_code = await allocate_next_task_display_code(db, current_user.id)
 
     max_pos = await db.scalar(
         select(func.max(Task.position)).where(Task.user_id == current_user.id)

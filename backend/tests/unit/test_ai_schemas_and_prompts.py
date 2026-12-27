@@ -232,3 +232,60 @@ def test_cloud_provider_without_any_api_key_raises_ai_unavailable() -> None:
     with pytest.raises(AIUnavailableError) as exc_info:
         resolve_ai_runtime_config(app_settings=app_cfg, user_settings=user_cfg)
     assert exc_info.value.code == "AI_UNAVAILABLE"
+
+
+@pytest.mark.parametrize("target_provider", ["openai", "gemini", "openrouter"])
+def test_global_env_api_key_is_never_sent_to_different_cloud_provider(
+    target_provider: str,
+) -> None:
+    """Regressão Ponto #1 (A-01): chave global do provedor padrão não pode vazar para outro provedor."""
+    app_cfg = Settings(
+        _env_file=None,
+        IA_PROVIDER="groq",
+        IA_MODEL="openai/gpt-oss-20b",
+        IA_API_KEY="gsk_global_server_secret_do_not_leak",
+    )
+    user_cfg = UserSettings(
+        ai_provider=target_provider,
+        ai_model="",
+        custom_api_key=None,
+    )
+
+    with pytest.raises(AIUnavailableError) as exc_info:
+        resolve_ai_runtime_config(app_settings=app_cfg, user_settings=user_cfg)
+    assert exc_info.value.code == "AI_UNAVAILABLE"
+    assert target_provider in exc_info.value.detail
+
+
+def test_global_env_api_key_is_not_sent_to_ollama_when_default_provider_is_cloud() -> None:
+    app_cfg = Settings(
+        _env_file=None,
+        IA_PROVIDER="groq",
+        IA_API_KEY="gsk_global_server_secret_do_not_leak",
+        OLLAMA_BASE_URL="http://localhost:11434/v1",
+    )
+    user_cfg = UserSettings(ai_provider="ollama", ai_model="llama3.2", custom_api_key=None)
+
+    runtime = resolve_ai_runtime_config(app_settings=app_cfg, user_settings=user_cfg)
+    assert runtime.provider == "ollama"
+    assert runtime.api_key is None
+    assert "Authorization" not in runtime.headers
+
+
+def test_override_provider_never_reuses_saved_custom_key_from_other_provider() -> None:
+    app_cfg = Settings(_env_file=None, IA_PROVIDER="groq", IA_API_KEY="gsk_server_key")
+    user_cfg = UserSettings(
+        ai_provider="groq",
+        ai_model="openai/gpt-oss-20b",
+        custom_api_key="gsk_user_saved_groq_key",
+    )
+
+    with pytest.raises(AIUnavailableError) as exc_info:
+        resolve_ai_runtime_config(
+            app_settings=app_cfg,
+            user_settings=user_cfg,
+            override_provider="openai",
+            override_model="gpt-4o-mini",
+            override_api_key=None,
+        )
+    assert exc_info.value.code == "AI_UNAVAILABLE"

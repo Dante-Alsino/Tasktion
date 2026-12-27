@@ -34,6 +34,7 @@ from app.services.gamification_service import (
     current_activity_date,
     get_or_create_daily_log,
 )
+from app.services.task_service import allocate_next_task_display_code
 
 router = APIRouter(prefix="/api", tags=["ai"])
 
@@ -101,8 +102,7 @@ async def breakdown_task_with_ai(
             model=runtime.model,
         )
 
-    current_user.task_seq_counter += 1
-    display_code = f"TSK-{current_user.task_seq_counter:03d}"
+    display_code = await allocate_next_task_display_code(db, current_user.id)
 
     max_pos = await db.scalar(
         select(func.max(Task.position)).where(Task.user_id == current_user.id)
@@ -207,7 +207,10 @@ async def rebuild_task_with_ai(
         effective_subtasks = [*completed_subs, *new_subtasks]
     else:
         if completed_subs:
-            reverted_xp = sum(s.xp_reward for s in completed_subs)
+            reverted_xp = sum(
+                (s.awarded_xp if s.awarded_xp is not None else s.xp_reward)
+                for s in completed_subs
+            )
             current_user.total_xp = apply_xp_delta(current_user.total_xp, -reverted_xp)
             log = await get_or_create_daily_log(db, current_user.id, current_activity_date())
             log.xp_earned -= reverted_xp
