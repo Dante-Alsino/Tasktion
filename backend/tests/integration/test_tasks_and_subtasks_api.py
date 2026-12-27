@@ -523,3 +523,28 @@ async def test_schemas_reject_invalid_payloads_with_422(
         json={"subtask_ids": [s1_id, str(uuid.uuid4())]},
     )
     assert unknown_sub_reorder.status_code == 404
+
+
+async def test_concurrent_task_creation_allocates_unique_sequential_display_codes(
+    api_client: AsyncClient,
+    register_user_helper,
+) -> None:
+    """Regressão Ponto #3 (A-03): criações simultâneas nunca colidem em `display_code`."""
+    import asyncio
+
+    auth = await register_user_helper(email="concurrent_seq@example.com")
+    headers = auth["headers"]
+
+    responses = await asyncio.gather(
+        *[
+            api_client.post(
+                "/api/tasks",
+                headers=headers,
+                json={"title": f"Tarefa Concorrente {i}"},
+            )
+            for i in range(1, 6)
+        ]
+    )
+    assert all(res.status_code == 201 for res in responses), [r.text for r in responses]
+    codes = {res.json()["display_code"] for res in responses}
+    assert codes == {"TSK-001", "TSK-002", "TSK-003", "TSK-004", "TSK-005"}

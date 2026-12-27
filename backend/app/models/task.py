@@ -67,6 +67,9 @@ class Subtask(Base):
     __table_args__ = (
         CheckConstraint("xp_reward >= 0", name="xp_reward_non_negative"),
         CheckConstraint(
+            "awarded_xp IS NULL OR awarded_xp >= 0", name="awarded_xp_non_negative"
+        ),
+        CheckConstraint(
             "estimated_minutes IS NULL OR estimated_minutes > 0", name="estimated_minutes_positive"
         ),
         Index("ix_subtasks_task_position", "task_id", "position"),
@@ -78,6 +81,8 @@ class Subtask(Base):
     task_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("tasks.id", ondelete="CASCADE"))
     text: Mapped[str] = mapped_column(String(500))
     xp_reward: Mapped[int] = mapped_column(Integer, default=10, server_default="10")
+    # XP efetivamente concedido ao concluir (ex.: xp_reward + 15% no Modo Foco), garantindo estorno simétrico.
+    awarded_xp: Mapped[int | None] = mapped_column(Integer)
     # Alimenta o selo "Vitória Rápida" (<= 5 min).
     estimated_minutes: Mapped[int | None] = mapped_column(Integer)
     completed: Mapped[bool] = mapped_column(Boolean, default=False, server_default=sql_text("false"))

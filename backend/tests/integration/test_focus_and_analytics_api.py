@@ -198,3 +198,50 @@ async def test_user_analytics_returns_30_day_series_goals_and_badge_catalog(
     assert badges_by_code["quick_win_starter"]["unlocked"] is True
     assert badges_by_code["streak_7"]["unlocked"] is False
     assert badges_by_code["streak_7"]["unlocked_at"] is None
+
+
+async def test_focus_bonus_xp_is_symmetrically_reverted_on_uncheck_and_delete(
+    api_client: AsyncClient,
+    register_user_helper,
+) -> None:
+    """Regressão Ponto #2 (A-02): desmarcar ou excluir passo concluído no Foco estorna os +15% exatos."""
+    auth = await register_user_helper(email="focus_symmetry@example.com")
+    headers = auth["headers"]
+
+    created = await api_client.post(
+        "/api/tasks",
+        headers=headers,
+        json={
+            "title": "Simetria de XP no Modo Foco",
+            "subtasks": [
+                {"text": "Passo A (100 XP)", "xp_reward": 100, "estimated_minutes": 20},
+                {"text": "Passo B (100 XP)", "xp_reward": 100, "estimated_minutes": 20},
+            ],
+        },
+    )
+    assert created.status_code == 201
+    sub_a, sub_b = created.json()["subtasks"]
+
+    # Ciclo Foco (+115 XP) -> Desmarcar no Kanban (-115 XP) repetido 3 vezes deve terminar em 0 XP
+    for _ in range(3):
+        focus_res = await api_client.post(f"/api/focus/complete/{sub_a['id']}", headers=headers)
+        assert focus_res.status_code == 200
+        assert focus_res.json()["total_xp_awarded"] == 115
+        assert focus_res.json()["user_stats"]["total_xp"] == 115
+
+        uncheck_res = await api_client.patch(
+            f"/api/subtasks/{sub_a['id']}", headers=headers, json={"completed": False}
+        )
+        assert uncheck_res.status_code == 200
+        assert uncheck_res.json()["user_stats"]["total_xp"] == 0
+        assert uncheck_res.json()["user_stats"]["today_xp"] == 0
+
+    # Excluir um passo concluído no Modo Foco também estorna integralmente os 115 XP
+    focus_b = await api_client.post(f"/api/focus/complete/{sub_b['id']}", headers=headers)
+    assert focus_b.status_code == 200
+    assert focus_b.json()["user_stats"]["total_xp"] == 115
+
+    del_b = await api_client.delete(f"/api/subtasks/{sub_b['id']}", headers=headers)
+    assert del_b.status_code == 200
+    assert del_b.json()["user_stats"]["total_xp"] == 0
+    assert del_b.json()["user_stats"]["today_xp"] == 0
