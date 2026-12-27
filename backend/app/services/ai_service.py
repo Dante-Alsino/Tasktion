@@ -146,13 +146,25 @@ def resolve_ai_runtime_config(
     base_url = (spec.base_url or cfg.OLLAMA_BASE_URL).rstrip("/")
     chat_url = f"{base_url}/chat/completions"
 
-    # Resolução de chave: override explícito (não mascarado) > custom_api_key do usuário > IA_API_KEY do .env
+    # Resolução de chave com isolamento por provedor:
+    # 1) override explícito (não mascarado)
+    # 2) custom_api_key do usuário (apenas se pertencer ao provedor efetivo)
+    # 3) IA_API_KEY global do .env (apenas se o provedor efetivo for igual ao IA_PROVIDER do servidor)
     api_key: str | None = None
     if override_api_key and override_api_key.strip() and "****" not in override_api_key:
         api_key = override_api_key.strip()
-    elif user_settings is not None and user_settings.custom_api_key and user_settings.custom_api_key.strip():
+    elif (
+        user_settings is not None
+        and user_settings.custom_api_key
+        and user_settings.custom_api_key.strip()
+        and (override_provider is None or override_provider == user_settings.ai_provider)
+    ):
         api_key = user_settings.custom_api_key.strip()
-    elif cfg.IA_API_KEY is not None and cfg.IA_API_KEY.get_secret_value().strip():
+    elif (
+        provider == cfg.IA_PROVIDER
+        and cfg.IA_API_KEY is not None
+        and cfg.IA_API_KEY.get_secret_value().strip()
+    ):
         api_key = cfg.IA_API_KEY.get_secret_value().strip()
 
     if spec.requires_api_key and not api_key:
