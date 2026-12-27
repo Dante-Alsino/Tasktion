@@ -22,27 +22,32 @@ class Settings(BaseSettings):
 
     ENVIRONMENT: Literal["development", "test", "production"] = "development"
 
-    # --- Banco de dados ---
     DATABASE_URL: str = "postgresql+asyncpg://postgres:postgres@db:5432/tasktion"
     SQL_ECHO: bool = False
 
-    # --- Segurança / JWT (usado a partir da Fase 2) ---
     JWT_SECRET_KEY: str = INSECURE_DEV_JWT_SECRET
     JWT_ALGORITHM: str = "HS256"
     JWT_EXPIRE_MINUTES: int = 60 * 24 * 7
+    # Se omitida, deriva de JWT_SECRET_KEY.
+    ENCRYPTION_KEY: SecretStr | None = None
+    RATE_LIMIT_ENABLED: bool = True
 
-    # --- CORS ---
     # `NoDecode` evita o parse JSON automático e permite a forma "a,b,c" no .env.
     CORS_ORIGINS: Annotated[list[str], NoDecode] = [
         "http://localhost:5173",
         "http://127.0.0.1:5173",
     ]
 
-    # --- IA (usado a partir da Fase 4) ---
+    ADMIN_EMAILS: Annotated[list[str], NoDecode] = []
+
     IA_PROVIDER: Literal["groq", "openai", "gemini", "openrouter", "ollama"] = "groq"
     IA_MODEL: str = "openai/gpt-oss-20b"
     IA_API_KEY: SecretStr | None = None
     OLLAMA_BASE_URL: str = "http://host.docker.internal:11434/v1"
+
+    # Quando ativo (ex.: deploy em servidor único/mobile), o FastAPI serve o build estático do frontend.
+    SERVE_FRONTEND_DIST: bool = False
+    FRONTEND_DIST_DIR: str = "../frontend/dist"
 
     @field_validator("CORS_ORIGINS", mode="before")
     @classmethod
@@ -51,7 +56,16 @@ class Settings(BaseSettings):
             return [origin.strip() for origin in value.split(",") if origin.strip()]
         return value
 
-    @field_validator("IA_API_KEY", mode="before")
+    @field_validator("ADMIN_EMAILS", mode="before")
+    @classmethod
+    def _normalize_admin_emails(cls, value: object) -> object:
+        if isinstance(value, str):
+            return [email.strip().lower() for email in value.split(",") if email.strip()]
+        if isinstance(value, (list, tuple, set)):
+            return [str(email).strip().lower() for email in value if str(email).strip()]
+        return []
+
+    @field_validator("IA_API_KEY", "ENCRYPTION_KEY", mode="before")
     @classmethod
     def _empty_api_key_is_none(cls, value: object) -> object:
         # docker compose repassa variáveis não definidas como string vazia.

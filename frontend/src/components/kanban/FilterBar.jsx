@@ -16,7 +16,6 @@ export default function FilterBar({
       className="w-full mb-space-lg bg-surface-container-low border border-outline-variant/30 rounded-2xl p-space-md flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-space-sm"
     >
       <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-space-sm flex-1">
-        {/* Busca textual local */}
         <div className="relative flex items-center flex-1 min-w-[200px] rounded-xl bg-surface-container-lowest border border-outline-variant/40 px-space-sm py-space-xs focus-within:ring-2 focus-within:ring-primary/40">
           <span className="material-symbols-outlined text-outline text-[18px] mr-space-xs">
             filter_list
@@ -31,7 +30,6 @@ export default function FilterBar({
           />
         </div>
 
-        {/* Filtro de Dificuldade */}
         <select
           aria-label="Filtrar por dificuldade"
           value={filters.difficulty}
@@ -44,7 +42,6 @@ export default function FilterBar({
           <option value="Demorado">Demorado</option>
         </select>
 
-        {/* Filtro de Tag */}
         <select
           aria-label="Filtrar por tag"
           value={filters.tag}
@@ -59,7 +56,6 @@ export default function FilterBar({
           ))}
         </select>
 
-        {/* Filtro de Prazo */}
         <select
           aria-label="Filtrar por prazo"
           value={filters.dueFilter}

@@ -73,6 +73,7 @@ async def api_client(db_engine: "AsyncEngine") -> AsyncIterator["AsyncClient"]:
     from httpx import ASGITransport, AsyncClient
 
     from app.core.database import get_db
+    from app.core.rate_limit import rate_limiter
     from app.main import app
     from support import session_factory
 
@@ -82,12 +83,14 @@ async def api_client(db_engine: "AsyncEngine") -> AsyncIterator["AsyncClient"]:
         async with factory() as session:
             yield session
 
+    rate_limiter.reset()
     app.dependency_overrides[get_db] = _override_get_db
     try:
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
             yield client
     finally:
         app.dependency_overrides.clear()
+        rate_limiter.reset()
 
 
 @pytest.fixture

@@ -29,16 +29,8 @@ export default function usePomodoro({
     onBreakCompleteRef.current = onBreakComplete;
   }, [onFocusComplete, onBreakComplete]);
 
-  // Sincroniza duração se o usuário alterar `pomodoro_minutes` enquanto o timer está parado
-  const prevFocusSecRef = useRef(safeFocusSec);
-  useEffect(() => {
-    if (prevFocusSecRef.current !== safeFocusSec) {
-      prevFocusSecRef.current = safeFocusSec;
-      if (status === 'idle' && phase === 'focus') {
-        setSecondsLeft(safeFocusSec);
-      }
-    }
-  }, [phase, safeFocusSec, status]);
+  const totalPhaseSeconds = phase === 'focus' ? safeFocusSec : safeBreakSec;
+  const effectiveSecondsLeft = status === 'idle' ? totalPhaseSeconds : secondsLeft;
 
   const transitionPhase = useCallback(
     (currentPhase) => {
@@ -85,8 +77,11 @@ export default function usePomodoro({
   }, [phase, status, transitionPhase]);
 
   const start = useCallback(() => {
+    if (status === 'idle') {
+      setSecondsLeft(totalPhaseSeconds);
+    }
     setStatus('running');
-  }, []);
+  }, [status, totalPhaseSeconds]);
 
   const pause = useCallback(() => {
     setStatus((prev) => (prev === 'running' ? 'paused' : prev));
@@ -111,8 +106,7 @@ export default function usePomodoro({
     [safeBreakSec, safeFocusSec]
   );
 
-  const totalPhaseSeconds = phase === 'focus' ? safeFocusSec : safeBreakSec;
-  const elapsedSeconds = Math.max(0, totalPhaseSeconds - secondsLeft);
+  const elapsedSeconds = Math.max(0, totalPhaseSeconds - effectiveSecondsLeft);
   const progressPercent = Math.min(
     100,
     Math.round((elapsedSeconds / Math.max(1, totalPhaseSeconds)) * 100)
@@ -121,10 +115,10 @@ export default function usePomodoro({
   return {
     phase,
     status,
-    secondsLeft,
+    secondsLeft: effectiveSecondsLeft,
     totalPhaseSeconds,
     progressPercent,
-    formattedTime: formatTimerSeconds(secondsLeft),
+    formattedTime: formatTimerSeconds(effectiveSecondsLeft),
     completedSessions,
     isRunning: status === 'running',
     start,

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 
 function toDateInputValue(isoString) {
   if (!isoString) {
@@ -35,33 +35,45 @@ export default function ManualTaskModal({
   onSaveCreate,
   onSaveEdit,
 }) {
-  const isEdit = mode === 'edit';
-
-  const [title, setTitle] = useState('');
-  const [description, setDescription] = useState('');
-  const [difficulty, setDifficulty] = useState('Médio');
-  const [dueDateStr, setDueDateStr] = useState('');
-  const [tagsText, setTagsText] = useState('');
-  const [initialStepsText, setInitialStepsText] = useState('');
-  const [saving, setSaving] = useState(false);
-  const [formError, setFormError] = useState('');
-
-  useEffect(() => {
-    if (!isOpen) {
-      return;
-    }
-    setTitle(initialData?.title || '');
-    setDescription(initialData?.description || '');
-    setDifficulty(initialData?.difficulty || 'Médio');
-    setDueDateStr(toDateInputValue(initialData?.due_date));
-    setTagsText(Array.isArray(initialData?.tags) ? initialData.tags.join(', ') : '');
-    setInitialStepsText('');
-    setFormError('');
-  }, [isOpen, initialData]);
-
   if (!isOpen) {
     return null;
   }
+
+  const formKey = `${mode}:${initialData?.id || 'new'}:${initialData?.title || ''}`;
+
+  return (
+    <ManualTaskModalForm
+      key={formKey}
+      mode={mode}
+      initialData={initialData}
+      fallbackNotice={fallbackNotice}
+      onClose={onClose}
+      onSaveCreate={onSaveCreate}
+      onSaveEdit={onSaveEdit}
+    />
+  );
+}
+
+function ManualTaskModalForm({
+  mode,
+  initialData,
+  fallbackNotice,
+  onClose,
+  onSaveCreate,
+  onSaveEdit,
+}) {
+  const isEdit = mode === 'edit';
+
+  const [title, setTitle] = useState(() => initialData?.title || '');
+  const [description, setDescription] = useState(() => initialData?.description || '');
+  const [difficulty, setDifficulty] = useState(() => initialData?.difficulty || 'Médio');
+  const [dueDateStr, setDueDateStr] = useState(() => toDateInputValue(initialData?.due_date));
+  const [tagsText, setTagsText] = useState(() =>
+    Array.isArray(initialData?.tags) ? initialData.tags.join(', ') : ''
+  );
+  const [initialStepsText, setInitialStepsText] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [formError, setFormError] = useState('');
 
   const handleSubmit = async (e) => {
     e.preventDefault();

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Route, Routes, useNavigate } from 'react-router-dom';
+import { Navigate, Route, Routes, useNavigate } from 'react-router-dom';
 import AIFeedbackCard from './components/ai/AIFeedbackCard';
+import WeeklyPlannerModal from './components/ai/WeeklyPlannerModal';
 import ManualTaskModal from './components/kanban/ManualTaskModal';
 import GamificationBar from './components/layout/GamificationBar';
 import Header from './components/layout/Header';
@@ -11,6 +12,7 @@ import { ThemeProvider } from './contexts/ThemeContext';
 import { ToastProvider } from './contexts/ToastContext';
 import useTasks from './hooks/useTasks';
 import api from './services/api';
+import AdminDiagnosticsView from './views/AdminDiagnosticsView';
 import AnalyticsView from './views/AnalyticsView';
 import AuthView from './views/AuthView';
 import FocusView from './views/FocusView';
@@ -22,6 +24,7 @@ function AuthenticatedWorkspace() {
   const navigate = useNavigate();
 
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [isWeeklyPlannerOpen, setIsWeeklyPlannerOpen] = useState(false);
   const [pomodoroMinutes, setPomodoroMinutes] = useState(25);
   const [levelUpState, setLevelUpState] = useState(null);
 
@@ -50,6 +53,7 @@ function AuthenticatedWorkspace() {
     cancelClarification,
     createTaskWithAI,
     createManualTask,
+    createTasksBatch,
     updateTask,
     toggleSubtask,
     addSubtask,
@@ -124,6 +128,7 @@ function AuthenticatedWorkspace() {
             createTaskWithAI(text);
           }}
           onOpenManualModal={openManualModal}
+          onOpenWeeklyPlanner={() => setIsWeeklyPlannerOpen(true)}
           onOpenMenu={() => setIsMobileMenuOpen(true)}
           onLogout={handleLogout}
         />
@@ -212,6 +217,13 @@ function AuthenticatedWorkspace() {
                     />
                   }
                 />
+
+                <Route
+                  path="/admin/diagnostico"
+                  element={
+                    user?.is_admin ? <AdminDiagnosticsView /> : <Navigate to="/" replace />
+                  }
+                />
               </Routes>
             </div>
           </div>
@@ -227,6 +239,17 @@ function AuthenticatedWorkspace() {
         onSaveCreate={createManualTask}
         onSaveEdit={updateTask}
       />
+
+      {isWeeklyPlannerOpen && (
+        <WeeklyPlannerModal
+          activeTasksCount={activeTasksCount}
+          onClose={() => setIsWeeklyPlannerOpen(false)}
+          onConfirmBatch={async (cardsPayload) => {
+            await createTasksBatch(cardsPayload);
+            navigate('/');
+          }}
+        />
+      )}
 
       <LevelUpCelebration
         isOpen={Boolean(levelUpState)}

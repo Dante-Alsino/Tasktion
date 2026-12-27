@@ -89,4 +89,20 @@ describe('api service client', () => {
       code: 'NETWORK_ERROR',
     });
   });
+
+  it('adds ngrok-skip-browser-warning header automatically when targeting an ngrok URL', async () => {
+    vi.stubEnv('VITE_API_URL', 'https://dante-tasktion.ngrok-free.app/api');
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(jsonResponse(200, { ok: true }));
+
+    try {
+      await api.get('/health', { auth: false });
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+      const [, init] = fetchSpy.mock.calls[0];
+      expect(init.headers['ngrok-skip-browser-warning']).toBe('true');
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
 });

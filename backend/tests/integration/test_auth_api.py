@@ -8,7 +8,7 @@ from httpx import AsyncClient
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.security import create_access_token
+from app.core.security import ENCRYPTED_SECRET_PREFIX, create_access_token, decrypt_secret
 from app.models.user import User, UserSettings
 
 pytestmark = pytest.mark.integration
@@ -183,25 +183,30 @@ async def test_user_settings_masks_custom_api_key_and_preserves_or_clears_proper
     assert patched.json()["pomodoro_minutes"] == 40
     assert raw_key not in patched.text
 
-    # Confirma persistência real no banco e mascaramento em novo GET
+    # Confirma persistência criptografada no banco (nunca texto plano) e mascaramento em novo GET
     db_session.expire_all()
     settings_db = await db_session.get(UserSettings, user_id)
     assert settings_db is not None
-    assert settings_db.custom_api_key == raw_key
+    assert settings_db.custom_api_key is not None
+    assert settings_db.custom_api_key.startswith(ENCRYPTED_SECRET_PREFIX)
+    assert raw_key not in settings_db.custom_api_key
+    assert decrypt_secret(settings_db.custom_api_key) == raw_key
 
     fetched = await api_client.get("/api/user/settings", headers=headers)
     assert fetched.status_code == 200
     assert fetched.json()["custom_api_key"] == "gsk_****9a1b"
+    assert fetched.json()["timezone"] == "America/Sao_Paulo"
     assert raw_key not in fetched.text
 
-    # PATCH parcial sem enviar custom_api_key mantém a chave intacta
+    # PATCH parcial sem enviar custom_api_key mantém a chave intacta e permite alterar fuso horário
     partial = await api_client.patch(
         "/api/user/settings",
         headers=headers,
-        json={"daily_xp_goal": 250},
+        json={"daily_xp_goal": 250, "timezone": "America/Manaus"},
     )
     assert partial.status_code == 200
     assert partial.json()["daily_xp_goal"] == 250
+    assert partial.json()["timezone"] == "America/Manaus"
     assert partial.json()["custom_api_key"] == "gsk_****9a1b"
 
     # Reenviar acidentalmente a própria máscara não corrompe a chave real no banco
@@ -214,7 +219,7 @@ async def test_user_settings_masks_custom_api_key_and_preserves_or_clears_proper
     db_session.expire_all()
     settings_db_after_mask = await db_session.get(UserSettings, user_id)
     assert settings_db_after_mask is not None
-    assert settings_db_after_mask.custom_api_key == raw_key
+    assert decrypt_secret(settings_db_after_mask.custom_api_key) == raw_key
 
     # Enviar string vazia limpa a chave
     cleared = await api_client.patch(
@@ -240,9 +245,29 @@ async def test_user_settings_rejects_invalid_values(
         {"pomodoro_minutes": 200},
         {"daily_xp_goal": 0},
         {"theme": None},
+        {"timezone": "Invalid/Timezone"},
     ):
         res = await api_client.patch("/api/user/settings", headers=headers, json=bad_payload)
         assert res.status_code == 422, f"Esperado 422 para {bad_payload}, veio {res.status_code}"
+
+
+async def test_login_rate_limit_returns_429_with_retry_after(
+    api_client: AsyncClient,
+) -> None:
+    """Exceder o limite de tentativas em /api/auth/login retorna 429 Too Many Requests."""
+    for _ in range(15):
+        res = await api_client.post(
+            "/api/auth/login",
+            json={"email": "nobody@example.com", "password": "WrongPassword123!"},
+        )
+        assert res.status_code == 401
+
+    blocked = await api_client.post(
+        "/api/auth/login",
+        json={"email": "nobody@example.com", "password": "WrongPassword123!"},
+    )
+    assert blocked.status_code == 429
+    assert int(blocked.headers.get("retry-after", "0")) >= 1
 
 
 # ----------------------------------------------------------------------------

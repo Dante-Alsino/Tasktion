@@ -2,14 +2,15 @@
 
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from pathlib import Path
 
-from fastapi import FastAPI, Request, status
+from fastapi import FastAPI, HTTPException, Request, status
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 
-from app.core.config import get_settings
+from app.core.config import Settings, get_settings
 from app.core.database import engine
-from app.routers import ai, auth, focus, health, subtasks, tasks, users
+from app.routers import admin, ai, auth, focus, health, subtasks, tasks, users
 from app.services.ai_service import AIUnavailableError
 
 
@@ -20,8 +21,32 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     await engine.dispose()
 
 
-def create_app() -> FastAPI:
-    settings = get_settings()
+def _mount_frontend_dist(app: FastAPI, dist_dir: Path) -> None:
+    """Serve o build SPA (`frontend/dist`) mantendo rotas `/api/*` livres para a API."""
+    resolved_dist = dist_dir.resolve()
+    index_file = resolved_dist / "index.html"
+    if not index_file.is_file():
+        return
+
+    @app.get("/", include_in_schema=False)
+    async def _serve_spa_root() -> FileResponse:
+        return FileResponse(index_file)
+
+    @app.get("/{full_path:path}", include_in_schema=False)
+    async def _serve_spa_fallback(full_path: str) -> FileResponse:
+        if full_path == "api" or full_path.startswith("api/"):
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Endpoint não encontrado.",
+            )
+        candidate = (resolved_dist / full_path).resolve()
+        if candidate.is_relative_to(resolved_dist) and candidate.is_file():
+            return FileResponse(candidate)
+        return FileResponse(index_file)
+
+
+def create_app(app_settings: Settings | None = None) -> FastAPI:
+    settings = app_settings or get_settings()
     app = FastAPI(title="Tasktion API", lifespan=lifespan)
 
     app.add_middleware(
@@ -46,6 +71,11 @@ def create_app() -> FastAPI:
     app.include_router(subtasks.router)
     app.include_router(ai.router)
     app.include_router(focus.router)
+    app.include_router(admin.router)
+
+    if settings.SERVE_FRONTEND_DIST:
+        _mount_frontend_dist(app, Path(settings.FRONTEND_DIST_DIR))
+
     return app
 
 

@@ -145,7 +145,6 @@ export default function TaskCard({
       }`}
     >
       <div>
-        {/* Header Meta & Controls */}
         <div className="flex items-center justify-between gap-space-xs mb-space-sm">
           <div className="flex items-center gap-space-xs flex-wrap min-w-0">
             <button
@@ -232,7 +231,6 @@ export default function TaskCard({
           </div>
         </div>
 
-        {/* Alertas Visuais de Prazo (Atrasado / Vence Hoje) */}
         {dueState === 'overdue' && (
           <div
             data-testid="due-date-overdue"
@@ -254,7 +252,6 @@ export default function TaskCard({
           </div>
         )}
 
-        {/* Título & Descrição */}
         <h3 className="font-headline-md text-headline-md text-on-surface mb-space-xs break-words">
           {task.title}
         </h3>
@@ -265,7 +262,6 @@ export default function TaskCard({
           </p>
         )}
 
-        {/* Tags & Prazo Normal */}
         {((task.tags && task.tags.length > 0) || (formattedDue && dueState === 'upcoming')) && (
           <div className="flex items-center justify-between gap-space-xs flex-wrap mb-space-sm">
             <div className="flex items-center gap-1 flex-wrap">
@@ -287,7 +283,6 @@ export default function TaskCard({
           </div>
         )}
 
-        {/* Barra de Progresso Linear (visível tanto colapsado quanto expandido) */}
         <div
           className={`bg-surface-container-lowest p-space-md rounded-xl mt-space-sm ${
             isExpanded ? 'mb-space-md' : ''
@@ -315,7 +310,6 @@ export default function TaskCard({
           </div>
         </div>
 
-        {/* Conteúdo Expandido (Accordion) */}
         {isExpanded && totalCount > 0 && (
           <DndContext
             sensors={subtaskSensors}

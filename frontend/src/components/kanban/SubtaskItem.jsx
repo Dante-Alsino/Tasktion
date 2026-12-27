@@ -120,7 +120,6 @@ export default function SubtaskItem({
       className="group/item flex items-start justify-between p-space-sm rounded-xl bg-surface-container hover:bg-surface-container-high transition-colors gap-space-xs"
     >
       <div className="flex items-start gap-space-xs sm:gap-space-sm min-w-0 flex-1">
-        {/* Handle de Reordenação */}
         <button
           type="button"
           aria-label={`Reordenar passo: ${subtask.text}`}
@@ -131,7 +130,6 @@ export default function SubtaskItem({
           <span className="material-symbols-outlined text-[16px]">drag_indicator</span>
         </button>
 
-        {/* Checkbox Acessível */}
         <button
           type="button"
           role="checkbox"
@@ -153,7 +151,6 @@ export default function SubtaskItem({
           </span>
         </button>
 
-        {/* Texto Completo sem truncate + Badge Vitória Rápida */}
         <div
           onClick={() => onToggle(taskId, subtask.id)}
           className="flex flex-col gap-1 min-w-0 flex-1 cursor-pointer"
@@ -184,7 +181,6 @@ export default function SubtaskItem({
         </div>
       </div>
 
-      {/* Ações laterais + XP */}
       <div className="flex items-center gap-1 shrink-0">
         <button
           type="button"

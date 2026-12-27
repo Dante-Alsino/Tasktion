@@ -49,6 +49,16 @@ const AI_PROVIDERS = [
 const PROVIDER_BY_ID = Object.fromEntries(AI_PROVIDERS.map((p) => [p.id, p]));
 const KNOWN_DEFAULT_MODELS = new Set(AI_PROVIDERS.map((p) => p.defaultModel));
 
+const TIMEZONE_OPTIONS = [
+  { id: 'America/Sao_Paulo', label: 'Brasília / São Paulo (UTC-3)' },
+  { id: 'America/Fortaleza', label: 'Fortaleza / Nordeste (UTC-3)' },
+  { id: 'America/Manaus', label: 'Manaus / Amazonas (UTC-4)' },
+  { id: 'America/Rio_Branco', label: 'Rio Branco / Acre (UTC-5)' },
+  { id: 'Europe/Lisbon', label: 'Lisboa (UTC+0/+1)' },
+  { id: 'America/New_York', label: 'Nova York (UTC-5/-4)' },
+  { id: 'UTC', label: 'UTC (Tempo Universal)' },
+];
+
 export default function SettingsView({ onSettingsSaved }) {
   const { setTheme } = useTheme();
   const toast = useToast();
@@ -70,6 +80,7 @@ export default function SettingsView({ onSettingsSaved }) {
   const [dailyTasksGoal, setDailyTasksGoal] = useState(3);
   const [pomodoroMinutes, setPomodoroMinutes] = useState(25);
   const [selectedTheme, setSelectedTheme] = useState('dark');
+  const [timezone, setTimezone] = useState('America/Sao_Paulo');
 
   useEffect(() => {
     let active = true;
@@ -88,6 +99,7 @@ export default function SettingsView({ onSettingsSaved }) {
         setDailyTasksGoal(data.daily_tasks_goal ?? 3);
         setPomodoroMinutes(data.pomodoro_minutes ?? 25);
         setSelectedTheme(data.theme || 'dark');
+        setTimezone(data.timezone || 'America/Sao_Paulo');
       })
       .catch((err) => {
         if (active) {
@@ -157,6 +169,7 @@ export default function SettingsView({ onSettingsSaved }) {
         daily_tasks_goal: Number(dailyTasksGoal),
         pomodoro_minutes: Number(pomodoroMinutes),
         theme: selectedTheme,
+        timezone,
       };
 
       if (clearKeyRequested) {
@@ -204,7 +217,6 @@ export default function SettingsView({ onSettingsSaved }) {
       </div>
 
       <form onSubmit={handleSave} className="flex flex-col gap-space-lg">
-        {/* Seção 1: Motor de IA */}
         <div className="bg-surface-container-low border border-outline-variant/30 rounded-2xl p-space-lg flex flex-col gap-space-base">
           <div className="flex items-center gap-space-sm">
             <span className="material-symbols-outlined text-primary text-[22px]">auto_awesome</span>
@@ -289,7 +301,6 @@ export default function SettingsView({ onSettingsSaved }) {
             </div>
           </div>
 
-          {/* Chave de API Própria */}
           <div className="flex flex-col gap-space-xs">
             <div className="flex items-center justify-between gap-space-xs flex-wrap">
               <label
@@ -337,7 +348,6 @@ export default function SettingsView({ onSettingsSaved }) {
             />
           </div>
 
-          {/* Botão Testar Conexão ao Vivo */}
           <div className="flex flex-col gap-space-sm pt-space-xs">
             <div className="flex items-center justify-between gap-space-sm flex-wrap">
               <span className="font-body-sm text-body-sm text-outline">
@@ -373,7 +383,6 @@ export default function SettingsView({ onSettingsSaved }) {
           </div>
         </div>
 
-        {/* Seção 2: Metas Diárias, Pomodoro & Aparência */}
         <div className="bg-surface-container-low border border-outline-variant/30 rounded-2xl p-space-lg flex flex-col gap-space-base">
           <div className="flex items-center gap-space-sm">
             <span className="material-symbols-outlined text-secondary text-[22px]">tune</span>
@@ -460,6 +469,27 @@ export default function SettingsView({ onSettingsSaved }) {
                 <option value="light">Claro (Light)</option>
               </select>
             </div>
+          </div>
+
+          <div className="flex flex-col gap-space-xxs pt-space-xs">
+            <label
+              htmlFor="settings-timezone"
+              className="font-label-sm text-label-sm uppercase tracking-wider text-on-surface-variant"
+            >
+              Fuso Horário (Ofensiva e Virada do Dia)
+            </label>
+            <select
+              id="settings-timezone"
+              value={timezone}
+              onChange={(e) => setTimezone(e.target.value)}
+              className="rounded-xl bg-surface-container-lowest border border-outline-variant/50 px-space-md py-space-sm font-body-md text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/50"
+            >
+              {TIMEZONE_OPTIONS.map((tz) => (
+                <option key={tz.id} value={tz.id}>
+                  {tz.label}
+                </option>
+              ))}
+            </select>
           </div>
         </div>
 

@@ -93,7 +93,6 @@ export default function AnalyticsView() {
         </p>
       </div>
 
-      {/* Cards KPI */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-space-base">
         <div className="bg-surface-container-low border border-outline-variant/30 rounded-2xl p-space-base">
           <span className="font-label-sm text-label-sm uppercase tracking-wider text-outline">
@@ -144,7 +143,6 @@ export default function AnalyticsView() {
         </div>
       </div>
 
-      {/* Progresso das Metas Diárias */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-space-base">
         <div className="bg-surface-container-low border border-outline-variant/30 rounded-2xl p-space-lg">
           <div className="flex items-center justify-between mb-space-xs">
@@ -183,9 +181,7 @@ export default function AnalyticsView() {
         </div>
       </div>
 
-      {/* Gráfico de 7 dias + Heatmap de 30 dias */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-space-lg">
-        {/* Gráfico de Barras — Últimos 7 Dias */}
         <div
           data-testid="chart-7-days"
           className="bg-surface-container-low border border-outline-variant/30 rounded-2xl p-space-lg flex flex-col justify-between"
@@ -233,7 +229,6 @@ export default function AnalyticsView() {
           </div>
         </div>
 
-        {/* Heatmap de Consistência — Últimos 30 Dias */}
         <div
           data-testid="heatmap-30-days"
           className="bg-surface-container-low border border-outline-variant/30 rounded-2xl p-space-lg flex flex-col justify-between"
@@ -272,7 +267,6 @@ export default function AnalyticsView() {
         </div>
       </div>
 
-      {/* Galeria Completa de Conquistas (Badges) */}
       <div
         data-testid="badges-gallery"
         className="bg-surface-container-low border border-outline-variant/30 rounded-2xl p-space-lg"

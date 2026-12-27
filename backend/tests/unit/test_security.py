@@ -9,8 +9,11 @@ from fastapi import HTTPException
 
 from app.core.config import Settings
 from app.core.security import (
+    ENCRYPTED_SECRET_PREFIX,
     create_access_token,
     decode_access_token,
+    decrypt_secret,
+    encrypt_secret,
     hash_password,
     mask_api_key,
     verify_password,
@@ -150,3 +153,22 @@ def test_user_settings_response_schema_always_masks_custom_api_key() -> None:
     )
     assert resp.custom_api_key == "gsk_****9a1b"
     assert raw_secret not in resp.model_dump_json()
+
+
+def test_encrypt_and_decrypt_secret_roundtrip_and_legacy_plaintext_compat() -> None:
+    settings = _make_settings()
+    raw_key = "gsk_super_secret_token_9a1b"
+
+    encrypted = encrypt_secret(raw_key, settings=settings)
+    assert encrypted is not None
+    assert encrypted.startswith(ENCRYPTED_SECRET_PREFIX)
+    assert raw_key not in encrypted
+
+    assert decrypt_secret(encrypted, settings=settings) == raw_key
+    # Retrocompatibilidade com valores legados salvos em texto plano
+    assert decrypt_secret(raw_key, settings=settings) == raw_key
+    assert mask_api_key(encrypted) == "gsk_****9a1b" or mask_api_key(
+        decrypt_secret(encrypted, settings=settings)
+    ) == "gsk_****9a1b"
+    assert encrypt_secret("", settings=settings) is None
+    assert decrypt_secret(None, settings=settings) is None

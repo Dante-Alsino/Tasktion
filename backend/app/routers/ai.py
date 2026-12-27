@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.core.database import get_db
+from app.core.rate_limit import rate_limit
 from app.core.security import get_current_user
 from app.models.task import Subtask, Task
 from app.models.user import User, UserSettings
@@ -19,6 +20,8 @@ from app.schemas.ai import (
     AIErrorResponse,
     AITestConnectionRequest,
     AITestConnectionResponse,
+    AIWeeklyPlanRequest,
+    AIWeeklyPlanResponse,
     TaskRebuildRequest,
     TaskRebuildResponse,
 )
@@ -26,13 +29,14 @@ from app.schemas.task import TaskResponse
 from app.services.ai_service import (
     generate_task_breakdown,
     generate_task_rebuild,
+    generate_weekly_plan,
     test_ai_connection,
 )
 from app.services.gamification_service import (
     apply_xp_delta,
     compute_parent_task_status,
-    current_activity_date,
     get_or_create_daily_log,
+    resolve_user_activity_date,
 )
 from app.services.task_service import allocate_next_task_display_code
 
@@ -77,6 +81,7 @@ async def _fetch_owned_task(
     "/ai/breakdown",
     response_model=AIBreakdownResponse,
     responses=_AI_503_RESPONSES,
+    dependencies=[Depends(rate_limit("ai_ops", max_requests=25, window_seconds=60))],
 )
 async def breakdown_task_with_ai(
     payload: AIBreakdownRequest,
@@ -158,6 +163,7 @@ async def breakdown_task_with_ai(
     "/tasks/{task_id}/rebuild",
     response_model=TaskRebuildResponse,
     responses=_AI_503_RESPONSES,
+    dependencies=[Depends(rate_limit("ai_ops", max_requests=25, window_seconds=60))],
 )
 async def rebuild_task_with_ai(
     task_id: uuid.UUID,
@@ -212,7 +218,8 @@ async def rebuild_task_with_ai(
                 for s in completed_subs
             )
             current_user.total_xp = apply_xp_delta(current_user.total_xp, -reverted_xp)
-            log = await get_or_create_daily_log(db, current_user.id, current_activity_date())
+            today = await resolve_user_activity_date(db, current_user.id)
+            log = await get_or_create_daily_log(db, current_user.id, today)
             log.xp_earned -= reverted_xp
             log.subtasks_completed -= len(completed_subs)
 
@@ -236,7 +243,8 @@ async def rebuild_task_with_ai(
 
     new_status = compute_parent_task_status(effective_subtasks)
     if prev_status == "Concluído" and new_status != "Concluído" and not payload.preserve_completed:
-        log = await get_or_create_daily_log(db, current_user.id, current_activity_date())
+        today = await resolve_user_activity_date(db, current_user.id)
+        log = await get_or_create_daily_log(db, current_user.id, today)
         log.tasks_completed -= 1
 
     task.difficulty = llm_result.difficulty
@@ -261,9 +269,76 @@ async def rebuild_task_with_ai(
 
 
 @router.post(
+    "/ai/weekly-plan",
+    response_model=AIWeeklyPlanResponse,
+    responses=_AI_503_RESPONSES,
+    dependencies=[Depends(rate_limit("ai_ops", max_requests=25, window_seconds=60))],
+)
+async def plan_week_with_ai(
+    payload: AIWeeklyPlanRequest,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> AIWeeklyPlanResponse:
+    """Disseca objetivos da semana em 2 a 7 cards editáveis (rascunho sem persistência imediata)."""
+    user_settings = await db.get(UserSettings, current_user.id)
+    clarifications = payload.normalized_clarifications()
+
+    open_tasks = list(
+        (
+            await db.scalars(
+                select(Task)
+                .where(Task.user_id == current_user.id, Task.status != "Concluído")
+                .order_by(Task.position.asc(), Task.created_at.asc())
+            )
+        ).all()
+    )
+    open_summaries = [
+        {
+            "title": t.title,
+            "status": t.status,
+            "difficulty": t.difficulty,
+            "due_date": t.due_date.date().isoformat() if t.due_date is not None else None,
+        }
+        for t in open_tasks
+    ]
+
+    today = await resolve_user_activity_date(db, current_user.id)
+    llm_result, runtime = await generate_weekly_plan(
+        weekly_goal=payload.weekly_goal,
+        reference_date_iso=today.isoformat(),
+        existing_open_tasks=open_summaries,
+        clarification_questions=payload.clarification_questions,
+        clarification_answers=clarifications,
+        user_settings=user_settings,
+    )
+
+    if isinstance(llm_result, AIClarificationNeededPayload):
+        return AIWeeklyPlanResponse(
+            status="clarification_needed",
+            questions=llm_result.questions,
+            week_summary="",
+            cards=[],
+            existing_open_tasks_count=len(open_tasks),
+            provider=runtime.provider,
+            model=runtime.model,
+        )
+
+    return AIWeeklyPlanResponse(
+        status="success",
+        questions=[],
+        week_summary=llm_result.week_summary,
+        cards=llm_result.cards,
+        existing_open_tasks_count=len(open_tasks),
+        provider=runtime.provider,
+        model=runtime.model,
+    )
+
+
+@router.post(
     "/ai/test-connection",
     response_model=AITestConnectionResponse,
     responses=_AI_503_RESPONSES,
+    dependencies=[Depends(rate_limit("ai_ops", max_requests=25, window_seconds=60))],
 )
 async def test_provider_connection(
     payload: AITestConnectionRequest = Body(default_factory=AITestConnectionRequest),

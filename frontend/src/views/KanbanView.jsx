@@ -6,9 +6,11 @@ import {
   useSensor,
   useSensors,
 } from '@dnd-kit/core';
-import { arrayMove, sortableKeyboardCoordinates } from '@dnd-kit/sortable';
+import { sortableKeyboardCoordinates } from '@dnd-kit/sortable';
 import FilterBar from '../components/kanban/FilterBar';
 import KanbanColumn from '../components/kanban/KanbanColumn';
+import { useToast } from '../contexts/ToastContext';
+import { computeKanbanDragResult } from '../utils/kanbanDrag';
 
 const COLUMNS = [
   { status: 'A Fazer', title: 'A Fazer', accentType: 'default' },
@@ -38,6 +40,7 @@ export default function KanbanView({
   onStartFocus,
   onOpenNewManualTask,
 }) {
+  const toast = useToast();
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
@@ -45,72 +48,18 @@ export default function KanbanView({
 
   const handleCardDragEnd = (event) => {
     const { active, over } = event;
-    if (!over) {
+    const outcome = computeKanbanDragResult(tasks, active?.id, over?.id);
+
+    if (outcome.type === 'blocked_complete') {
+      toast.warning(
+        `Conclua os ${outcome.pendingSubtasksCount} passo(s) pendente(s) deste card para movê-lo a Concluído e contabilizar XP e ofensiva corretamente.`
+      );
       return;
     }
 
-    const activeStr = String(active.id);
-    const overStr = String(over.id);
-    if (!activeStr.startsWith('task:')) {
-      return;
+    if (outcome.type === 'reorder') {
+      onReorderTasks(outcome.nextTasks, outcome.reorderItems);
     }
-
-    const draggedId = activeStr.replace(/^task:/, '');
-    const draggedTask = tasks.find((t) => String(t.id) === draggedId);
-    if (!draggedTask) {
-      return;
-    }
-
-    let targetStatus = draggedTask.status;
-    let overTaskId = null;
-
-    if (overStr.startsWith('column:')) {
-      targetStatus = overStr.replace(/^column:/, '');
-    } else if (overStr.startsWith('task:')) {
-      overTaskId = overStr.replace(/^task:/, '');
-      const overTask = tasks.find((t) => String(t.id) === overTaskId);
-      if (overTask) {
-        targetStatus = overTask.status;
-      }
-    }
-
-    if (draggedId === overTaskId && targetStatus === draggedTask.status) {
-      return;
-    }
-
-    let nextTasks = [...tasks];
-
-    if (targetStatus === draggedTask.status && overTaskId) {
-      const oldIdx = nextTasks.findIndex((t) => String(t.id) === draggedId);
-      const newIdx = nextTasks.findIndex((t) => String(t.id) === overTaskId);
-      if (oldIdx === -1 || newIdx === -1) {
-        return;
-      }
-      nextTasks = arrayMove(nextTasks, oldIdx, newIdx);
-    } else {
-      const withoutDragged = nextTasks.filter((t) => String(t.id) !== draggedId);
-      const updatedDragged = { ...draggedTask, status: targetStatus };
-
-      if (overTaskId) {
-        const insertIdx = withoutDragged.findIndex((t) => String(t.id) === overTaskId);
-        if (insertIdx !== -1) {
-          withoutDragged.splice(insertIdx, 0, updatedDragged);
-        } else {
-          withoutDragged.push(updatedDragged);
-        }
-      } else {
-        withoutDragged.push(updatedDragged);
-      }
-      nextTasks = withoutDragged;
-    }
-
-    const normalized = nextTasks.map((t, idx) => ({ ...t, position: idx }));
-    const reorderItems = normalized.map((t) => ({
-      id: t.id,
-      position: t.position,
-      status: t.status,
-    }));
-    onReorderTasks(normalized, reorderItems);
   };
 
   if (tasks.length === 0 && !aiClarification && !isProcessing) {

@@ -7,6 +7,7 @@ const ROUTE_NAMES = {
   '/foco': 'Foco de IA',
   '/progresso': 'Progresso & XP',
   '/configuracoes': 'Configurações',
+  '/admin/diagnostico': 'Diagnóstico & Testes',
 };
 
 export default function Header({
@@ -15,6 +16,7 @@ export default function Header({
   activeTasksCount = 0,
   onAddTask,
   onOpenManualModal,
+  onOpenWeeklyPlanner,
   onOpenMenu,
   onLogout,
 }) {
@@ -44,7 +46,6 @@ export default function Header({
   return (
     <header className="fixed top-0 left-0 lg:left-sidebar-width right-0 z-30 bg-surface-container-lowest/85 backdrop-blur-xl border-b border-outline-variant/30 shadow-[0_1px_8px_rgba(0,0,0,0.04)]">
       <div className="w-full px-gutter-mobile lg:px-gutter-desktop py-space-sm lg:py-0 lg:h-space-3xl flex flex-wrap md:flex-nowrap items-center justify-between gap-space-sm lg:gap-space-lg">
-        {/* Left: Hamburger (Mobile) + Brand */}
         <div className="flex items-center gap-space-sm shrink-0">
           <button
             type="button"
@@ -64,7 +65,6 @@ export default function Header({
           </span>
         </div>
 
-        {/* Right Actions (stays on first row in mobile, far right in desktop) */}
         <div className="flex items-center gap-space-xs sm:gap-space-sm shrink-0 md:order-3">
           <button
             onClick={toggleTheme}
@@ -105,7 +105,6 @@ export default function Header({
           )}
         </div>
 
-        {/* Center: AI Quick Breakdown Bar (full width second row on mobile, centered on md+) */}
         <div className="w-full md:flex-1 md:max-w-2xl md:mx-auto md:order-2">
           <div className="relative flex items-center w-full rounded-xl bg-surface-container-low px-space-sm sm:px-space-md py-space-xs border border-outline-variant/30 focus-within:ring-2 focus-within:ring-primary/50 transition-shadow">
             <span className="material-symbols-outlined text-outline text-[20px] mr-space-xs sm:mr-space-sm shrink-0">
@@ -121,6 +120,18 @@ export default function Header({
               onKeyDown={handleKeyDown}
             />
             <div className="flex items-center gap-space-xs shrink-0 ml-space-xs">
+              {onOpenWeeklyPlanner && (
+                <button
+                  type="button"
+                  onClick={onOpenWeeklyPlanner}
+                  title="Cronogramar a semana com IA"
+                  aria-label="Cronogramar Semana"
+                  className="flex items-center gap-1 px-space-sm py-space-xs rounded-lg bg-surface-container-high hover:bg-secondary-container hover:text-secondary text-on-surface-variant font-label-md text-label-sm transition-colors"
+                >
+                  <span className="material-symbols-outlined text-[16px]">calendar_month</span>
+                  <span className="hidden xl:inline">Semana</span>
+                </button>
+              )}
               {onOpenManualModal && (
                 <button
                   type="button"
@@ -154,7 +165,6 @@ export default function Header({
         </div>
       </div>
 
-      {/* Sub-navigation bar */}
       <div className="h-10 w-full px-gutter-mobile lg:px-gutter-desktop flex items-center justify-between bg-surface-container-lowest/60 backdrop-blur-md">
         <nav className="flex items-center gap-space-xs min-w-0">
           <div className="px-space-sm sm:px-space-md py-space-xxs rounded-md bg-surface-container-high text-on-surface font-medium text-body-sm truncate">
