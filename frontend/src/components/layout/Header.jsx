@@ -16,6 +16,7 @@ export default function Header({
   activeTasksCount = 0,
   onAddTask,
   onOpenManualModal,
+  onOpenWeeklyPlanner,
   onOpenMenu,
   onLogout,
 }) {
@@ -122,6 +123,18 @@ export default function Header({
               onKeyDown={handleKeyDown}
             />
             <div className="flex items-center gap-space-xs shrink-0 ml-space-xs">
+              {onOpenWeeklyPlanner && (
+                <button
+                  type="button"
+                  onClick={onOpenWeeklyPlanner}
+                  title="Cronogramar a semana com IA"
+                  aria-label="Cronogramar Semana"
+                  className="flex items-center gap-1 px-space-sm py-space-xs rounded-lg bg-surface-container-high hover:bg-secondary-container hover:text-secondary text-on-surface-variant font-label-md text-label-sm transition-colors"
+                >
+                  <span className="material-symbols-outlined text-[16px]">calendar_month</span>
+                  <span className="hidden xl:inline">Semana</span>
+                </button>
+              )}
               {onOpenManualModal && (
                 <button
                   type="button"

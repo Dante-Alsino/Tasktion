@@ -19,6 +19,8 @@ from app.schemas.ai import (
     AIErrorResponse,
     AITestConnectionRequest,
     AITestConnectionResponse,
+    AIWeeklyPlanRequest,
+    AIWeeklyPlanResponse,
     TaskRebuildRequest,
     TaskRebuildResponse,
 )
@@ -26,6 +28,7 @@ from app.schemas.task import TaskResponse
 from app.services.ai_service import (
     generate_task_breakdown,
     generate_task_rebuild,
+    generate_weekly_plan,
     test_ai_connection,
 )
 from app.services.gamification_service import (
@@ -255,6 +258,70 @@ async def rebuild_task_with_ai(
         status="success",
         task=TaskResponse.model_validate(refreshed),
         preserved_subtasks_count=preserved_count,
+        provider=runtime.provider,
+        model=runtime.model,
+    )
+
+
+@router.post(
+    "/ai/weekly-plan",
+    response_model=AIWeeklyPlanResponse,
+    responses=_AI_503_RESPONSES,
+)
+async def plan_week_with_ai(
+    payload: AIWeeklyPlanRequest,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> AIWeeklyPlanResponse:
+    """Disseca objetivos da semana em 2 a 7 cards editáveis (rascunho sem persistência imediata)."""
+    user_settings = await db.get(UserSettings, current_user.id)
+    clarifications = payload.normalized_clarifications()
+
+    open_tasks = list(
+        (
+            await db.scalars(
+                select(Task)
+                .where(Task.user_id == current_user.id, Task.status != "Concluído")
+                .order_by(Task.position.asc(), Task.created_at.asc())
+            )
+        ).all()
+    )
+    open_summaries = [
+        {
+            "title": t.title,
+            "status": t.status,
+            "difficulty": t.difficulty,
+            "due_date": t.due_date.date().isoformat() if t.due_date is not None else None,
+        }
+        for t in open_tasks
+    ]
+
+    llm_result, runtime = await generate_weekly_plan(
+        weekly_goal=payload.weekly_goal,
+        reference_date_iso=current_activity_date().isoformat(),
+        existing_open_tasks=open_summaries,
+        clarification_questions=payload.clarification_questions,
+        clarification_answers=clarifications,
+        user_settings=user_settings,
+    )
+
+    if isinstance(llm_result, AIClarificationNeededPayload):
+        return AIWeeklyPlanResponse(
+            status="clarification_needed",
+            questions=llm_result.questions,
+            week_summary="",
+            cards=[],
+            existing_open_tasks_count=len(open_tasks),
+            provider=runtime.provider,
+            model=runtime.model,
+        )
+
+    return AIWeeklyPlanResponse(
+        status="success",
+        questions=[],
+        week_summary=llm_result.week_summary,
+        cards=llm_result.cards,
+        existing_open_tasks_count=len(open_tasks),
         provider=runtime.provider,
         model=runtime.model,
     )

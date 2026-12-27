@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Navigate, Route, Routes, useNavigate } from 'react-router-dom';
 import AIFeedbackCard from './components/ai/AIFeedbackCard';
+import WeeklyPlannerModal from './components/ai/WeeklyPlannerModal';
 import ManualTaskModal from './components/kanban/ManualTaskModal';
 import GamificationBar from './components/layout/GamificationBar';
 import Header from './components/layout/Header';
@@ -23,6 +24,7 @@ function AuthenticatedWorkspace() {
   const navigate = useNavigate();
 
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [isWeeklyPlannerOpen, setIsWeeklyPlannerOpen] = useState(false);
   const [pomodoroMinutes, setPomodoroMinutes] = useState(25);
   const [levelUpState, setLevelUpState] = useState(null);
 
@@ -51,6 +53,7 @@ function AuthenticatedWorkspace() {
     cancelClarification,
     createTaskWithAI,
     createManualTask,
+    createTasksBatch,
     updateTask,
     toggleSubtask,
     addSubtask,
@@ -125,6 +128,7 @@ function AuthenticatedWorkspace() {
             createTaskWithAI(text);
           }}
           onOpenManualModal={openManualModal}
+          onOpenWeeklyPlanner={() => setIsWeeklyPlannerOpen(true)}
           onOpenMenu={() => setIsMobileMenuOpen(true)}
           onLogout={handleLogout}
         />
@@ -235,6 +239,17 @@ function AuthenticatedWorkspace() {
         onSaveCreate={createManualTask}
         onSaveEdit={updateTask}
       />
+
+      {isWeeklyPlannerOpen && (
+        <WeeklyPlannerModal
+          activeTasksCount={activeTasksCount}
+          onClose={() => setIsWeeklyPlannerOpen(false)}
+          onConfirmBatch={async (cardsPayload) => {
+            await createTasksBatch(cardsPayload);
+            navigate('/');
+          }}
+        />
+      )}
 
       <LevelUpCelebration
         isOpen={Boolean(levelUpState)}

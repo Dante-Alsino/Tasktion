@@ -14,6 +14,7 @@ from app.core.security import get_current_user
 from app.models.task import Subtask, Task
 from app.models.user import User
 from app.schemas.task import (
+    TaskBatchCreateRequest,
     TaskCreate,
     TaskDeleteResponse,
     TaskDifficulty,
@@ -161,6 +162,64 @@ async def create_task(
     await db.commit()
     saved_task = await _fetch_owned_task(db, user_id=current_user.id, task_id=task.id)
     return TaskResponse.model_validate(saved_task)
+
+
+@router.post("/batch", response_model=list[TaskResponse], status_code=status.HTTP_201_CREATED)
+async def create_tasks_batch(
+    payload: TaskBatchCreateRequest,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> list[TaskResponse]:
+    """Cria múltiplos cards (ex.: confirmação do Cronograma Semanal) em um único commit atômico."""
+    max_pos = await db.scalar(
+        select(func.max(Task.position)).where(Task.user_id == current_user.id)
+    )
+    next_position = 0 if max_pos is None else int(max_pos) + 1
+
+    created_ids: list[uuid.UUID] = []
+    for item in payload.tasks:
+        display_code = await allocate_next_task_display_code(db, current_user.id)
+        task = Task(
+            user_id=current_user.id,
+            display_code=display_code,
+            title=item.title,
+            description=item.description,
+            difficulty=item.difficulty,
+            status=item.status,
+            position=next_position,
+            due_date=_normalize_utc(item.due_date),
+            tags=item.tags,
+        )
+        next_position += 1
+        db.add(task)
+        await db.flush()
+        created_ids.append(task.id)
+
+        for idx, sub_payload in enumerate(item.subtasks):
+            db.add(
+                Subtask(
+                    task_id=task.id,
+                    text=sub_payload.text,
+                    xp_reward=sub_payload.xp_reward,
+                    estimated_minutes=sub_payload.estimated_minutes,
+                    completed=False,
+                    position=idx,
+                )
+            )
+
+    await db.commit()
+
+    saved_tasks = list(
+        (
+            await db.scalars(
+                select(Task)
+                .options(selectinload(Task.subtasks))
+                .where(Task.user_id == current_user.id, Task.id.in_(created_ids))
+                .order_by(Task.position.asc(), Task.created_at.asc())
+            )
+        ).all()
+    )
+    return [TaskResponse.model_validate(t) for t in saved_tasks]
 
 
 @router.post("/reorder", response_model=list[TaskResponse])

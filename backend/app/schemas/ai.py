@@ -72,12 +72,74 @@ class AIClarificationNeededPayload(BaseModel):
         return cleaned
 
 
+class AIWeeklyCardDraft(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    suggested_title: str = Field(min_length=1, max_length=300)
+    summary_description: str = Field(default="", max_length=2000)
+    difficulty: TaskDifficulty
+    suggested_tags: list[str] = Field(default_factory=list, max_length=10)
+    due_date: datetime | None = None
+    subtasks: list[AISubtaskDraft] = Field(min_length=1, max_length=12)
+
+    @field_validator("suggested_title")
+    @classmethod
+    def _clean_card_title(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("suggested_title não pode ser vazio.")
+        return cleaned
+
+    @field_validator("summary_description")
+    @classmethod
+    def _clean_card_summary(cls, value: str) -> str:
+        return value.strip()
+
+    @field_validator("suggested_tags")
+    @classmethod
+    def _normalize_card_tags(cls, value: list[str]) -> list[str]:
+        return _clean_tags(value)
+
+    @field_validator("due_date", mode="before")
+    @classmethod
+    def _parse_optional_due_date(cls, value: Any) -> Any:
+        if value is None:
+            return None
+        if isinstance(value, str):
+            cleaned = value.strip()
+            if not cleaned or cleaned.lower() in ("null", "none"):
+                return None
+            if len(cleaned) == 10 and cleaned[4] == "-" and cleaned[7] == "-":
+                return f"{cleaned}T23:59:00+00:00"
+            return cleaned
+        return value
+
+
+class AIWeeklyPlanSuccessPayload(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    status: Literal["success"]
+    week_summary: str = Field(default="", max_length=1000)
+    cards: list[AIWeeklyCardDraft] = Field(min_length=2, max_length=7)
+
+    @field_validator("week_summary")
+    @classmethod
+    def _clean_week_summary(cls, value: str) -> str:
+        return value.strip()
+
+
 AIBreakdownResult = Annotated[
     AIBreakdownSuccessPayload | AIClarificationNeededPayload,
     Field(discriminator="status"),
 ]
 
+AIWeeklyPlanResult = Annotated[
+    AIWeeklyPlanSuccessPayload | AIClarificationNeededPayload,
+    Field(discriminator="status"),
+]
+
 _BREAKDOWN_RESULT_ADAPTER: TypeAdapter[AIBreakdownResult] = TypeAdapter(AIBreakdownResult)
+_WEEKLY_PLAN_RESULT_ADAPTER: TypeAdapter[AIWeeklyPlanResult] = TypeAdapter(AIWeeklyPlanResult)
 
 
 def validate_ai_breakdown_payload(
@@ -90,6 +152,13 @@ def validate_ai_breakdown_payload(
 def validate_ai_rebuild_payload(raw_data: Any) -> AIBreakdownSuccessPayload:
     """Valida o retorno de reestruturação (que deve sempre resultar em `status == 'success'`)."""
     return AIBreakdownSuccessPayload.model_validate(raw_data)
+
+
+def validate_ai_weekly_plan_payload(
+    raw_data: Any,
+) -> AIWeeklyPlanSuccessPayload | AIClarificationNeededPayload:
+    """Valida estritamente o rascunho semanal (2 a 7 cards ou clarificação)."""
+    return _WEEKLY_PLAN_RESULT_ADAPTER.validate_python(raw_data)
 
 
 # ----------------------------------------------------------------------------
@@ -185,3 +254,43 @@ class AITestConnectionResponse(BaseModel):
 class AIErrorResponse(BaseModel):
     code: Literal["AI_UNAVAILABLE"] = "AI_UNAVAILABLE"
     detail: str
+
+
+class AIWeeklyPlanRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    weekly_goal: str = Field(min_length=5, max_length=2500)
+    clarification_questions: list[str] = Field(default_factory=list, max_length=10)
+    clarification_context: list[str] | str | None = None
+
+    @field_validator("weekly_goal")
+    @classmethod
+    def _clean_weekly_goal(cls, value: str) -> str:
+        cleaned = value.strip()
+        if len(cleaned) < 5:
+            raise ValueError("Descreva seu objetivo semanal com pelo menos 5 caracteres.")
+        return cleaned
+
+    def normalized_clarifications(self) -> list[str]:
+        if self.clarification_context is None:
+            return []
+        if isinstance(self.clarification_context, str):
+            cleaned = self.clarification_context.strip()
+            return [cleaned] if cleaned else []
+        return [
+            item.strip()
+            for item in self.clarification_context
+            if isinstance(item, str) and item.strip()
+        ]
+
+
+class AIWeeklyPlanResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    status: Literal["success", "clarification_needed"]
+    questions: list[str] = Field(default_factory=list)
+    week_summary: str = ""
+    cards: list[AIWeeklyCardDraft] = Field(default_factory=list)
+    existing_open_tasks_count: int = 0
+    provider: AIProvider
+    model: str

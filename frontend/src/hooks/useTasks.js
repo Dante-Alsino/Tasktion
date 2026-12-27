@@ -265,6 +265,22 @@ export default function useTasks({ initialUser = null, onLevelUp = null } = {}) 
     [toast]
   );
 
+  const createTasksBatch = useCallback(
+    async (cardsPayload) => {
+      const createdList = await api.post('/tasks/batch', { tasks: cardsPayload });
+      if (Array.isArray(createdList) && createdList.length > 0) {
+        setTasks((prev) => [...prev, ...createdList]);
+        setUserStats((prev) => ({
+          ...prev,
+          totalTasksToDoToday: prev.totalTasksToDoToday + createdList.length,
+        }));
+        toast.success(`${createdList.length} card(s) da semana adicionados ao Kanban!`);
+      }
+      return createdList;
+    },
+    [toast]
+  );
+
   const updateTask = useCallback(
     async (taskId, patchPayload) => {
       const previousTasks = tasks;
@@ -736,6 +752,7 @@ export default function useTasks({ initialUser = null, onLevelUp = null } = {}) 
     cancelClarification,
     createTaskWithAI,
     createManualTask,
+    createTasksBatch,
     updateTask,
     toggleSubtask,
     addSubtask,

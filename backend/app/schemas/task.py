@@ -298,3 +298,9 @@ class TaskReorderRequest(BaseModel):
 
 class TaskDeleteResponse(BaseModel):
     deleted_task_id: uuid.UUID
+
+
+class TaskBatchCreateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    tasks: list[TaskCreate] = Field(min_length=1, max_length=10)
