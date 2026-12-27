@@ -7,6 +7,7 @@ const ROUTE_NAMES = {
   '/foco': 'Foco de IA',
   '/progresso': 'Progresso & XP',
   '/configuracoes': 'Configurações',
+  '/admin/diagnostico': 'Diagnóstico & Testes',
 };
 
 export default function Header({

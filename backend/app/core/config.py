@@ -38,6 +38,10 @@ class Settings(BaseSettings):
         "http://127.0.0.1:5173",
     ]
 
+    # --- Administração / Diagnóstico (Fase V2.4 — F-01) ---
+    # Lista de e-mails com acesso ao Painel Admin de Diagnóstico & Testes (separados por vírgula).
+    ADMIN_EMAILS: Annotated[list[str], NoDecode] = []
+
     # --- IA (usado a partir da Fase 4) ---
     IA_PROVIDER: Literal["groq", "openai", "gemini", "openrouter", "ollama"] = "groq"
     IA_MODEL: str = "openai/gpt-oss-20b"
@@ -50,6 +54,15 @@ class Settings(BaseSettings):
         if isinstance(value, str):
             return [origin.strip() for origin in value.split(",") if origin.strip()]
         return value
+
+    @field_validator("ADMIN_EMAILS", mode="before")
+    @classmethod
+    def _normalize_admin_emails(cls, value: object) -> object:
+        if isinstance(value, str):
+            return [email.strip().lower() for email in value.split(",") if email.strip()]
+        if isinstance(value, (list, tuple, set)):
+            return [str(email).strip().lower() for email in value if str(email).strip()]
+        return []
 
     @field_validator("IA_API_KEY", mode="before")
     @classmethod

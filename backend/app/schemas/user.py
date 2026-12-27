@@ -6,7 +6,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from app.core.security import mask_api_key
+from app.core.security import is_admin_email, mask_api_key
 
 AIProvider = Literal["groq", "openai", "gemini", "openrouter", "ollama"]
 AIStyle = Literal["micro", "balanced", "technical"]
@@ -27,6 +27,7 @@ class UserResponse(BaseModel):
     id: uuid.UUID
     name: str
     email: str
+    is_admin: bool = False
     total_xp: int
     level: int
     xp: int
@@ -40,11 +41,18 @@ class UserResponse(BaseModel):
     @classmethod
     def _populate_derived_level_fields(cls, data: Any) -> Any:
         if isinstance(data, dict):
+            derived_admin = data.get("is_admin", is_admin_email(data.get("email")))
             if {"level", "xp", "required_xp"} <= data.keys():
-                return data
+                return {**data, "is_admin": derived_admin}
             total_xp = data.get("total_xp", 0)
             level, xp, required_xp = _derive_level_fields(total_xp)
-            return {**data, "level": level, "xp": xp, "required_xp": required_xp}
+            return {
+                **data,
+                "is_admin": derived_admin,
+                "level": level,
+                "xp": xp,
+                "required_xp": required_xp,
+            }
 
         if hasattr(data, "total_xp"):
             level, xp, required_xp = _derive_level_fields(data.total_xp)
@@ -52,6 +60,7 @@ class UserResponse(BaseModel):
                 "id": data.id,
                 "name": data.name,
                 "email": data.email,
+                "is_admin": is_admin_email(getattr(data, "email", None)),
                 "total_xp": data.total_xp,
                 "level": level,
                 "xp": xp,

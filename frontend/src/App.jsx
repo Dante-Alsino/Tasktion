@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Route, Routes, useNavigate } from 'react-router-dom';
+import { Navigate, Route, Routes, useNavigate } from 'react-router-dom';
 import AIFeedbackCard from './components/ai/AIFeedbackCard';
 import ManualTaskModal from './components/kanban/ManualTaskModal';
 import GamificationBar from './components/layout/GamificationBar';
@@ -11,6 +11,7 @@ import { ThemeProvider } from './contexts/ThemeContext';
 import { ToastProvider } from './contexts/ToastContext';
 import useTasks from './hooks/useTasks';
 import api from './services/api';
+import AdminDiagnosticsView from './views/AdminDiagnosticsView';
 import AnalyticsView from './views/AnalyticsView';
 import AuthView from './views/AuthView';
 import FocusView from './views/FocusView';
@@ -210,6 +211,13 @@ function AuthenticatedWorkspace() {
                         }
                       }}
                     />
+                  }
+                />
+
+                <Route
+                  path="/admin/diagnostico"
+                  element={
+                    user?.is_admin ? <AdminDiagnosticsView /> : <Navigate to="/" replace />
                   }
                 />
               </Routes>

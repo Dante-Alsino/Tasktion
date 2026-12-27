@@ -9,7 +9,7 @@ from fastapi.responses import JSONResponse
 
 from app.core.config import get_settings
 from app.core.database import engine
-from app.routers import ai, auth, focus, health, subtasks, tasks, users
+from app.routers import admin, ai, auth, focus, health, subtasks, tasks, users
 from app.services.ai_service import AIUnavailableError
 
 
@@ -46,6 +46,7 @@ def create_app() -> FastAPI:
     app.include_router(subtasks.router)
     app.include_router(ai.router)
     app.include_router(focus.router)
+    app.include_router(admin.router)
     return app
 
 

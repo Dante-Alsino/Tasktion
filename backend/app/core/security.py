@@ -128,3 +128,23 @@ async def get_current_user(
     if user is None:
         raise _unauthorized_exception("Usuário não encontrado ou sessão inválida.")
     return user
+
+
+def is_admin_email(email: str | None, *, settings: Settings | None = None) -> bool:
+    """Verifica se o e-mail pertence à lista `ADMIN_EMAILS` configurada no servidor."""
+    if not email or not email.strip():
+        return False
+    cfg = settings or get_settings()
+    return email.strip().lower() in set(cfg.ADMIN_EMAILS)
+
+
+async def require_admin_user(
+    current_user: User = Depends(get_current_user),
+) -> User:
+    """Dependência FastAPI que restringe rotas administrativas aos e-mails em `ADMIN_EMAILS`."""
+    if not is_admin_email(current_user.email):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Acesso restrito ao administrador do sistema.",
+        )
+    return current_user

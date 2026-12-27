@@ -86,6 +86,21 @@ export default function Sidebar({
               <span className="material-symbols-outlined text-[20px]">settings</span>
               <span className="font-body-md text-body-md">Configurações</span>
             </NavLink>
+            {user?.is_admin && (
+              <NavLink
+                to="/admin/diagnostico"
+                onClick={handleLinkClick}
+                className={getNavLinkClass}
+              >
+                <span className="material-symbols-outlined text-[20px] text-primary">
+                  admin_panel_settings
+                </span>
+                <span className="font-body-md text-body-md flex-1">Painel de Testes</span>
+                <span className="px-1.5 py-0.5 rounded bg-primary-container/30 text-primary font-code-sm text-[10px]">
+                  ADMIN
+                </span>
+              </NavLink>
+            )}
           </nav>
         </div>
 

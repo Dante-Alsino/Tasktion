@@ -33,6 +33,7 @@ services:
       SQL_ECHO: ${SQL_ECHO:-false}
       JWT_SECRET_KEY: ${JWT_SECRET_KEY:-dev-only-insecure-secret-change-me-before-production}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173,http://127.0.0.1:5173}
+      ADMIN_EMAILS: ${ADMIN_EMAILS:-}
       IA_PROVIDER: ${IA_PROVIDER:-groq}
       IA_MODEL: ${IA_MODEL:-openai/gpt-oss-20b}
       IA_API_KEY: ${IA_API_KEY:-}
