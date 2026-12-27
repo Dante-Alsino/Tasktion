@@ -1,32 +1,49 @@
 # Tasktion
 
+![Python 3.12](https://img.shields.io/badge/Python-3.12-3776AB?style=for-the-badge&logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-009688?style=for-the-badge&logo=fastapi&logoColor=white)
+![SQLAlchemy 2.0](https://img.shields.io/badge/SQLAlchemy-2.0-D71F00?style=for-the-badge&logo=sqlalchemy&logoColor=white)
+![PostgreSQL 15](https://img.shields.io/badge/PostgreSQL-15-4169E1?style=for-the-badge&logo=postgresql&logoColor=white)
+![Pydantic v2](https://img.shields.io/badge/Pydantic-v2-E92063?style=for-the-badge&logo=pydantic&logoColor=white)
+![React 19](https://img.shields.io/badge/React-19-61DAFB?style=for-the-badge&logo=react&logoColor=0B0F19)
+![Vite 8](https://img.shields.io/badge/Vite-8-646CFF?style=for-the-badge&logo=vite&logoColor=white)
+![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-38B2AC?style=for-the-badge&logo=tailwind-css&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?style=for-the-badge&logo=docker&logoColor=white)
+![Pytest](https://img.shields.io/badge/Pytest-0A9EDC?style=for-the-badge&logo=pytest&logoColor=white)
+![Vitest](https://img.shields.io/badge/Vitest-6E9F18?style=for-the-badge&logo=vitest&logoColor=white)
+![PWA](https://img.shields.io/badge/PWA-Ready-5A0FC8?style=for-the-badge&logo=pwa&logoColor=white)
+
 **Tasktion** é uma aplicação web de produtividade orientada à execução que combate a paralisia por análise. Ela combina **Inteligência Artificial multi-provedor**, um **Quadro Kanban hierárquico** com subtarefas em checklist, **Modo Foco (Pomodoro)** e **gamificação determinística** (XP, níveis, ofensiva, gráficos e conquistas) em uma arquitetura multi-usuário com isolamento completo de dados.
 
 ---
 
 ## Principais Funcionalidades
 
-- **Multi-usuário & Autenticação JWT:** Cadastro e login com e-mail/senha protegidos por **Argon2id** e tokens **JWT (PyJWT)**, com isolamento rigoroso de tarefas, estatísticas e configurações por `user_id`.
-- **Motor de IA Multi-provedor (5 Provedores + BYOK):** Suporte nativo via protocolo HTTP compatível com OpenAI (`httpx` assíncrono) para **Groq**, **OpenAI (GPT)**, **Google Gemini**, **OpenRouter** e **Ollama (local)**. Cada usuário pode usar a configuração global do servidor ou salvar sua própria chave (`custom_api_key`, retornada sempre mascarada pela API) na aba *Configurações*, com botão de **Testar Conexão** ao vivo.
+- **Multi-usuário, Segurança & Rate Limiting:** Cadastro e login com e-mail/senha protegidos por **Argon2id** (`argon2-cffi`), tokens **JWT (`PyJWT`)**, isolamento rigoroso por `user_id` e proteção anti-abuso (*Rate Limiting* em janela deslizante retornando `429 Too Many Requests` + `Retry-After` em `/api/auth/*` e `/api/ai/*`).
+- **Motor de IA Multi-provedor (5 Provedores + BYOK Criptografado):** Suporte nativo via protocolo HTTP compatível com OpenAI (`httpx` assíncrono) para **Groq**, **OpenAI (GPT)**, **Google Gemini**, **OpenRouter** e **Ollama (local)**. Cada usuário pode usar o provedor global do servidor ou cadastrar sua própria chave (`custom_api_key`), que é **criptografada em repouso no PostgreSQL (`Fernet` / `enc:v1:...`)**, sempre retornada mascarada pela API e validável ao vivo pelo botão **Testar Conexão**.
 - **Desmembramento Inteligente, Clarificação e Quick Wins:**
   - Objetivos vagos acionam o loop de **Refinamento de Contexto IA** (perguntas de clarificação antes de gerar o plano).
-  - Tarefas geradas recebem título conciso (`suggested_title`), dificuldade (`Fácil`, `Médio`, `Demorado`), subtarefas com estimativa de tempo e um **Quick Win** (*Primeiro Passo de 2 min*).
+  - Tarefas geradas recebem título conciso (`suggested_title`), dificuldade (`Fácil`, `Médio`, `Demorado`), subtarefas com estimativa de tempo e um **Quick Win** (*Primeiro Passo de até 5 min*).
   - **Reestruturação Segura:** Permite explicar o que ajustar na tarefa preservando subtarefas já concluídas (`preserve_completed=True`).
   - **Resiliência (`503 AI_UNAVAILABLE`):** Caso o provedor de IA esteja indisponível ou exceda o timeout, o frontend abre automaticamente o modal de criação manual pré-preenchido com o texto digitado.
+- **Cronogramar a Semana com IA (Planejador Multi-Card):**
+  - Diferente do desmembramento individual, o botão **Cronogramar Semana** recebe o objetivo amplo da semana inteira, analisa as tarefas já abertas no Kanban (evitando duplicidade e sobrecarga) e gera uma **pré-visualização editável de 2 a 7 cards** com subtarefas, XP e prazos opcionais, salvos atomicamente em lote (`POST /api/tasks/batch`).
 - **Quadro Kanban Hierárquico & CRUD Completo:**
-  - Colunas `A Fazer`, `Em Andamento` e `Concluído` com **Drag-and-Drop** (`@dnd-kit`) e persistência de ordem (`position`) tanto para cards quanto para subtarefas.
-  - Cards com **Accordion** (expandir/recolher mantendo resumo de progresso visível), prazos (`due_date`) com alerta de atraso, tags, códigos sequenciais (`TSK-001`), edição/exclusão inline de subtarefas, **Filtros combinados** (busca, dificuldade, tag e atrasadas), **Optimistic UI** com rollback automático e **Toast com Desfazer** na exclusão de tarefas.
-- **Modo Foco de IA (Pomodoro):** Recomendação automática da próxima subtarefa ideal (*Quick Wins* e tarefas em andamento/atrasadas priorizadas), timer Pomodoro (`25 min` foco / `5 min` pausa) e conclusão focada com **bônus de `+15% XP`**.
-- **Progresso, Analytics & Gamificação Determinística:**
+  - Colunas `A Fazer`, `Em Andamento` e `Concluído` com **Drag-and-Drop** (`@dnd-kit`), persistência de ordem (`position`) e proteção contra conclusão inconsistente de cards com passos pendentes.
+  - Cards com **Accordion** (expandir/recolher mantendo resumo de progresso visível), prazos (`due_date`) com alerta de atraso, tags, códigos sequenciais atômicos (`TSK-001`), edição/exclusão inline de subtarefas, **Filtros combinados** (busca, dificuldade, tag e atrasadas), **Optimistic UI** com rollback automático e **Toast com Desfazer** sincronizado com os contadores do dia.
+- **Modo Foco de IA (Pomodoro):** Recomendação automática da próxima subtarefa ideal (*Quick Wins* e tarefas em andamento/atrasadas priorizadas), timer Pomodoro configurável e conclusão focada com **bônus de `+15% XP`** (com registro exato em `awarded_xp` para simetria total em caso de estorno).
+- **Progresso, Analytics, Fuso Horário & Gamificação Determinística:**
   - Níveis e XP necessários derivados de forma 100% determinística de `total_xp` (simetria exata ao marcar/desmarcar subtarefas, sem exploits e sem XP negativo).
-  - Ofensiva diária (`streak` e `record_streak`), gráficos de XP dos últimos 7 dias, heatmap de 30 dias, barra de meta diária, celebração de **Level Up** e catálogo de **8 conquistas (badges)** idempotentes.
-- **Interface Responsiva Light/Dark:** Tema claro e escuro baseado em tokens CSS RGB sem *flash* no carregamento e navegação *Mobile-First* com *Drawer* lateral.
+  - Ofensiva diária (`streak` e `record_streak`) e registros diários calculados no **fuso horário IANA do usuário** (padrão `America/Sao_Paulo`), gráficos de XP dos últimos 7 dias, série de 30 dias, metas diárias, celebração de **Level Up** e catálogo de **8 conquistas (badges)** idempotentes.
+- **Painel Admin de Diagnóstico & Testes (RBAC):**
+  - Restrito aos e-mails listados em `ADMIN_EMAILS`, permite executar **Autodiagnóstico Rápido** (banco, revisão `head` do Alembic, invariantes de gamificação, criptografia/JWT e ping de IA) e disparar a **suíte Pytest** em banco `_test` isolado direto pela interface web.
+- **Interface Responsiva Light/Dark, PWA & Deploy Flexível:** Tema claro/escuro sem *flash*, *Drawer* mobile, instalação na tela inicial como **PWA** (`manifest.webmanifest`), modo de servidor único no FastAPI (`SERVE_FRONTEND_DIST=true`) e suporte automático a túneis `ngrok`.
 
 ---
 
 ## Stack Tecnológica
 
-- **Backend:** Python 3.12, FastAPI, SQLAlchemy 2.0 (Assíncrono com `asyncpg`), Alembic, Pydantic v2 (`pydantic-settings`), `pwdlib[argon2]`, `PyJWT`, `httpx`
+- **Backend:** Python 3.12, FastAPI, SQLAlchemy 2.0 (Assíncrono com `asyncpg`), Alembic, Pydantic v2 (`pydantic-settings`), `argon2-cffi`, `PyJWT`, `cryptography` (`Fernet`), `tzdata` (`zoneinfo`), `httpx`
 - **Banco de Dados:** PostgreSQL 15
 - **Frontend:** React 19, Vite 8, Tailwind CSS 3, React Router 7, `@dnd-kit`
 - **Testes & Qualidade:** Pytest (`pytest-asyncio`, `pytest-cov`, `httpx`), Vitest (`@testing-library/react`, `@testing-library/user-event`, `@vitest/coverage-v8`, `jsdom`), `oxlint`
@@ -67,11 +84,16 @@ POSTGRES_PASSWORD=postgres
 POSTGRES_DB=tasktion
 SQL_ECHO=false
 
-# Segredo JWT (em produção, gere um segredo forte com secrets.token_urlsafe(48))
+# Segredo JWT e Criptografia em Repouso (em produção, gere segredos fortes com secrets.token_urlsafe(48))
 JWT_SECRET_KEY=dev-only-insecure-secret-change-me-before-production
+ENCRYPTION_KEY=
+RATE_LIMIT_ENABLED=true
 
 # Origens permitidas no CORS (separadas por vírgula)
 CORS_ORIGINS=http://localhost:5173,http://127.0.0.1:5173
+
+# E-mails autorizados a acessar o Painel de Diagnóstico & Testes (separados por vírgula)
+ADMIN_EMAILS=
 
 # Provedor padrão de IA: groq | openai | gemini | openrouter | ollama
 IA_PROVIDER=groq
@@ -79,9 +101,13 @@ IA_MODEL=openai/gpt-oss-20b
 IA_API_KEY=sua_chave_de_api_aqui
 OLLAMA_BASE_URL=http://host.docker.internal:11434/v1
 
-# Frontend
+# Frontend e modo opcional de servidor único (SPA servida direto pelo FastAPI)
 VITE_API_URL=http://localhost:8000/api
+SERVE_FRONTEND_DIST=false
+FRONTEND_DIST_DIR=../frontend/dist
 ```
+
+> **Dica para acesso via celular na rede local ou VPN (Tailscale):** Defina `VITE_API_URL=/api` (usando o proxy do Vite em desenvolvimento ou `SERVE_FRONTEND_DIST=true` em servidor único na porta `8000`) e inclua o IP da máquina em `CORS_ORIGINS`.
 
 > **Segurança em Produção:** Quando `ENVIRONMENT=production`, a aplicação bloqueia a inicialização caso `JWT_SECRET_KEY` continue com o valor padrão de desenvolvimento ou caso `CORS_ORIGINS` contenha `"*"`. Gere um segredo seguro com:
 > ```bash
@@ -190,9 +216,9 @@ O Tasktion usa um adapter unificado (`backend/app/services/ai_service.py`) compa
 | **`ollama`** | `OLLAMA_BASE_URL` (`http://host.docker.internal:11434/v1`) | `llama3.2`, `qwen2.5:7b` | Não obrigatória |
 
 ### Prioridade de Resolução (BYOK — Bring Your Own Key)
-1. Se o usuário configurou provedor, modelo e/ou `custom_api_key` na aba **Configurações** (`PATCH /api/user/settings`), esses valores têm prioridade para as chamadas daquele usuário.
-2. Caso não tenha chave própria cadastrada, o backend utiliza a chave global `IA_API_KEY` do `.env` (quando o provedor escolhido corresponde ao provedor padrão ou quando configurada globalmente).
-3. As respostas da API **nunca** devolvem a `custom_api_key` em texto puro — apenas `has_custom_api_key: true` e o campo `custom_api_key` mascarado (ex.: `AIza...90ab`).
+1. Se o usuário configurou provedor, modelo e/ou `custom_api_key` na aba **Configurações** (`PATCH /api/user/settings`), esses valores têm prioridade para as chamadas daquele usuário (desde que a chave pertença ao provedor selecionado).
+2. Caso o usuário não tenha chave própria cadastrada, o backend utiliza a chave global `IA_API_KEY` do `.env` **somente quando o provedor efetivo corresponde estritamente ao `IA_PROVIDER` padrão do servidor** (evitando envio indevido da credencial do servidor para outros provedores).
+3. No banco de dados, `custom_api_key` é armazenada criptografada com **Fernet (`enc:v1:...`)**, e as respostas da API **nunca** devolvem a chave em texto aberto — apenas `has_custom_api_key: true` e o valor mascarado (ex.: `gsk_****9a1b`).
 4. Use o botão **Testar Conexão com IA** (`POST /api/ai/test-connection`) na aba Configurações para validar credenciais e latência em tempo real.
 
 ---
@@ -224,10 +250,10 @@ O projeto possui testes automatizados cobrindo regras puras de domínio, integra
 
 | Camada | Ferramentas | Localização | Meta de Qualidade |
 | :--- | :--- | :--- | :--- |
-| **1. Unitários Backend** | `pytest` | `backend/tests/unit/` | Segurança JWT/Argon2, matemática determinística de XP/streak/badges, schemas/prompts de IA, config e guardas arquiteturais |
-| **2. Integração Backend & DB** | `pytest`, `pytest-asyncio`, `httpx` | `backend/tests/integration/` | Migrações Alembic (`upgrade`/`downgrade`), `CASCADE`, Auth JWT, isolamento multi-usuário, CRUD/filtros/reordenação, 5 provedores de IA + `503`, Foco `+15% XP` e Analytics |
+| **1. Unitários Backend** | `pytest` | `backend/tests/unit/` | Segurança JWT/Argon2/Fernet, matemática determinística de XP/streak/badges e fuso IANA, schemas/prompts de IA (isolamento por provedor), `SERVE_FRONTEND_DIST` e guardas arquiteturais |
+| **2. Integração Backend & DB** | `pytest`, `pytest-asyncio`, `httpx` | `backend/tests/integration/` | Migrações Alembic (`0001`–`0004`, `upgrade`/`downgrade` sem drift), Auth JWT + Rate Limit `429`, concorrência de `TSK-00X`, CRUD/lote, 5 provedores de IA + Cronograma Semanal, Foco `+15% XP` simétrico e Painel Admin RBAC |
 | **3. Jornada E2E API** | `pytest`, `httpx` | `backend/tests/e2e/` | Fluxo completo do zero: `/health` → cadastro → login → BYOK Gemini → clarificação IA + Quick Win → tarefa manual atrasada + filtros → edição/reordenação → rebuild seguro → Foco Pomodoro `+15% XP` → Level Up + Badges + Analytics 30d → isolamento de 2º usuário |
-| **4. Unitários, UI & Build Frontend** | `Vitest`, Testing Library, `v8`, `oxlint`, `Vite` | `frontend/src/__tests__/` | `api.js`, `usePomodoro`, Auth, Tema Dark/Light + Mobile Drawer, `TaskCard` Accordion, Optimistic UI + Rollback, Fallback `503`, Undo Delete, Focus/Analytics/Settings |
+| **4. Unitários, UI & Build Frontend** | `Vitest`, Testing Library, `v8`, `oxlint`, `Vite` | `frontend/src/__tests__/` | `api.js` (JWT + `ngrok`), `kanbanDrag` puro, `usePomodoro`, Auth, Tema Dark/Light + Mobile Drawer, `TaskCard` Accordion, Optimistic UI + Rollback, Fallback `503`, Undo Delete, `WeeklyPlannerModal`, `AdminDiagnosticsView` e Focus/Analytics/Settings |
 
 ### Executando Toda a Suíte em Um Único Comando
 
@@ -240,7 +266,7 @@ Com o Docker Compose rodando (`docker compose up -d`), execute na raiz do reposi
 O script executa sequencialmente e falha imediatamente (*fail-fast*) em caso de erro:
 1. Validação do `docker-compose.yml` (`docker compose config --quiet`).
 2. **Backend (Unit + Integration + E2E):** `pytest --cov=app --cov-report=term-missing --cov-fail-under=85 -W error::DeprecationWarning` dentro do container `tasktion_backend` contra PostgreSQL 15 real.
-3. **Frontend Lint:** `npm run lint` (`oxlint`, exige **0 erros**).
+3. **Frontend Lint:** `npm run lint` (`oxlint`, **0 erros e 0 warnings**).
 4. **Frontend Testes + Cobertura:** `npm run test:coverage` (`vitest run --coverage`, exige **100% passando** e cobertura de linhas **`>= 80%`**).
 5. **Frontend Build de Produção:** `npm run build` (Vite bundle limpo).
 6. **Smoke Check ao Vivo:** `GET http://localhost:8000/health` validando `status == "ok"` e `database == "connected"`.
@@ -286,16 +312,16 @@ tasktion/
 │   ├── requirements-dev.txt          # Dependências de testes (pytest, coverage)
 │   ├── alembic/
 │   │   ├── env.py
-│   │   └── versions/                 # 0001_initial_schema.py, 0002_expand_ai_providers.py
+│   │   └── versions/                 # 0001_initial_schema .. 0004_add_user_timezone
 │   ├── app/
-│   │   ├── main.py                   # App factory, lifespan, CORS, handler 503 e routers
-│   │   ├── core/                     # config.py, database.py, security.py
+│   │   ├── main.py                   # App factory, lifespan, CORS, SPA dist opcional e routers
+│   │   ├── core/                     # config.py, database.py, security.py, rate_limit.py
 │   │   ├── models/                   # user.py, task.py, gamification.py
-│   │   ├── schemas/                  # auth.py, user.py, task.py, ai.py, gamification.py
-│   │   ├── services/                 # auth_service.py, ai_service.py, gamification_service.py
-│   │   └── routers/                  # health.py, auth.py, users.py, tasks.py, subtasks.py, ai.py, focus.py
+│   │   ├── schemas/                  # auth.py, user.py, task.py, ai.py, gamification.py, admin.py
+│   │   ├── services/                 # auth, ai, gamification, task_service, diagnostics_service
+│   │   └── routers/                  # health, auth, users, tasks, subtasks, ai, focus, admin
 │   └── tests/
-│       ├── conftest.py               # Fixtures de DB isolado, AsyncClient e JWT
+│       ├── conftest.py               # Fixtures de DB isolado, AsyncClient, RateLimit reset e JWT
 │       ├── unit/                     # Testes puros de domínio e guardas estáticas
 │       ├── integration/              # Testes contra PostgreSQL 15 real
 │       └── e2e/                      # test_full_user_journey.py
@@ -304,14 +330,16 @@ tasktion/
     ├── package.json                  # Scripts dev, build, lint, test, test:coverage
     ├── tailwind.config.js            # Tokens RGB Light/Dark e tipografia
     ├── vite.config.js                # Proxy /api + configuração Vitest & v8 coverage
+    ├── public/                       # logo.svg, manifest.webmanifest (PWA), _redirects
     └── src/
         ├── App.jsx                   # Providers globais, rotas e views autenticadas
         ├── theme.css                 # Tokens de cor Light/Dark
-        ├── services/api.js           # Cliente HTTP centralizado (Bearer JWT + erros tipados)
+        ├── services/api.js           # Cliente HTTP centralizado (Bearer JWT, ngrok + erros tipados)
+        ├── utils/kanbanDrag.js       # Lógica pura de movimentação e validação de Drag-and-Drop
         ├── contexts/                 # AuthContext, ThemeContext, ToastContext
         ├── hooks/                    # useTasks (Optimistic UI + Undo), usePomodoro
-        ├── views/                    # AuthView, KanbanView, FocusView, AnalyticsView, SettingsView
-        ├── components/               # layout/, kanban/, ai/, ui/
+        ├── views/                    # Auth, Kanban, Focus, Analytics, Settings, AdminDiagnostics
+        ├── components/               # layout/, kanban/, ai/ (incl. WeeklyPlannerModal), ui/
         └── __tests__/                # unit/ e components/ (Vitest + Testing Library)
 ```
 
@@ -332,14 +360,15 @@ tasktion/
 | :--- | :--- | :--- |
 | `GET` | `/api/user/stats` | Nível, XP atual/necessário, `total_xp`, `streak` e `record_streak` |
 | `GET` | `/api/user/analytics` | Série histórica de 7/30 dias, progresso da meta diária e 8 badges |
-| `GET` | `/api/user/settings` | Preferências de tema, metas, Pomodoro e IA (com `custom_api_key` mascarada) |
-| `PATCH` | `/api/user/settings` | Atualiza provedor de IA, modelo, `custom_api_key`, estilo e metas |
+| `GET` | `/api/user/settings` | Preferências de tema, fuso horário, metas, Pomodoro e IA (com `custom_api_key` mascarada) |
+| `PATCH` | `/api/user/settings` | Atualiza provedor de IA, modelo, `custom_api_key` (cifrada com Fernet), fuso horário, estilo e metas |
 
 ### Tarefas & Subtarefas (Kanban)
 | Método | Endpoint | Descrição |
 | :--- | :--- | :--- |
 | `GET` | `/api/tasks` | Lista tarefas do usuário com filtros (`search`, `difficulty`, `tag`, `overdue`) |
 | `POST` | `/api/tasks` | Cria tarefa manual (com `due_date`, `tags`, `difficulty` e subtarefas opcionais) |
+| `POST` | `/api/tasks/batch` | Cria múltiplos cards e subtarefas em um único commit atômico (usado pelo Cronograma Semanal) |
 | `GET` | `/api/tasks/{task_id}` | Detalha uma tarefa específica do usuário |
 | `PATCH` | `/api/tasks/{task_id}` | Atualiza título, status, dificuldade, prazo ou tags |
 | `DELETE` | `/api/tasks/{task_id}` | Exclui tarefa e suas subtarefas (`CASCADE`) |
@@ -353,7 +382,15 @@ tasktion/
 | Método | Endpoint | Descrição |
 | :--- | :--- | :--- |
 | `POST` | `/api/ai/breakdown` | Desmembra objetivo em subtarefas + Quick Win ou devolve perguntas de clarificação (`503` em indisponibilidade) |
+| `POST` | `/api/ai/weekly-plan` | Disseca objetivo da semana em rascunho de 2 a 7 cards editáveis conscientes das tarefas já abertas |
 | `POST` | `/api/tasks/{task_id}/rebuild` | Reestrutura plano via IA preservando concluídas (`preserve_completed=True`) |
 | `POST` | `/api/ai/test-connection` | Testa conectividade e latência do provedor/chave configurados |
 | `GET` | `/api/focus/recommendation` | Recomenda a próxima subtarefa ideal para iniciar o Pomodoro |
 | `POST` | `/api/focus/complete/{subtask_id}` | Conclui subtarefa via Modo Foco aplicando bônus de **`+15% XP`** e registrando sessão de foco |
+
+### Administração & Diagnóstico (`ADMIN_EMAILS`)
+| Método | Endpoint | Descrição |
+| :--- | :--- | :--- |
+| `GET` | `/api/admin/diagnostics/overview` | Metadados do ambiente, disponibilidade do runner `pytest` e escopos de teste |
+| `POST` | `/api/admin/diagnostics/self-check` | Autodiagnóstico não-destrutivo (PostgreSQL, Alembic `head`, gamificação, segurança e ping opcional de IA) |
+| `POST` | `/api/admin/diagnostics/run-tests` | Executa a suíte `pytest` (`all`, `unit`, `integration` ou `e2e`) em banco `_test` isolado com lock de concorrência |
